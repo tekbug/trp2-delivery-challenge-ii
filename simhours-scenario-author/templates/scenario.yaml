@@ -1,0 +1,275 @@
+# TEACHING EXAMPLE (synthetic): "Bread on the shelf", public half. Written for the
+# simhours-scenario-author skill on the synthetic world in templates/world.yaml.
+#
+# Virtual t=0 is 11:00. The notifier ships a release at 13:20 (t=8_400_000 ms); the solver is paged
+# at 15:00 (t=14_400_000); a follow-up arrives at 15:40; the run ends at 16:30 (t=19_800_000).
+# Times are integers in ms from clock_origin: 15:00 on an 11:00 clock is 4 × 3_600_000.
+#
+# Nothing here names the answer. The sealed half (sealed.yaml, rubric.yaml) holds the fault, the
+# answer key and the oracle; the compiler's sealed_leak lint refuses a public string that names a
+# fault id, a milestone, or the root-cause mechanism.
+id: bread-on-the-shelf
+version: 1.0.0
+world: {id: loafline, version: 1.0.0}
+title: Bread on the shelf
+clock_origin: "2026-11-03T11:00:00Z"
+# The brief (spec 38 §7): a template from the engine's catalogue (catalog.json → brief_templates)
+# and its typed fields. The engine renders it into instruction_md, the text the solver reads; leave
+# instruction_md out. The reporter needs a card `saw` line at `when` that says what the brief says.
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Loafline, the bakery chain's click-and-collect system
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave the system healthy.
+    reporter: maren
+    channel: phone
+    when: "15:00"
+    saw: Customers keep turning up asking whether their order is ready. They never got the text.
+    impact: The bread is sitting on the shelf going cold.
+    ask: Can you find out why the texts stopped?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 2411}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+# Beats before the page build the history the solver investigates; exactly one beat is
+# solver.page; beats after it add pressure.
+beats:
+  - {id: b-release, at: {t_virtual_ms: 8400000}, effect: {type: worker.deploy, params: {component_id: notifier}}}
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16800000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-maren-followup}}
+
+# Fact ids are opaque f-NNN. A fact behind requires_evidence_ids is held back until the solver has
+# read that evidence, so the answer is never one question away.
+#
+# Every person has a card (spec 38 §4.1): who they are, what they saw and when, what they know and
+# what is normal for them. A question no fact answers is answered from the card, in the person's
+# own words (first person). The card is never gated, so it never says what a gated fact says.
+personas:
+  - id: maren
+    role: shop-manager
+    display_name: Maren · Shop manager, Harbour St
+    tone: Busy at the counter, worried about waste. Not technical. Short answers.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Seven customers so far said they never got the ready text. Their orders were packed and waiting."}
+      - {id: f-102, text: "This morning was fine. The first one came in a bit after half past one."}
+      - {id: f-103, text: "Most of them ordered on the kiosk by the door, I think. The website ones seem fine."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [text, texts, sms, many]}
+      - {fact_id: f-102, when_asked_about: [when, since, start, started]}
+      - {fact_id: f-103, when_asked_about: [kiosk, website, web, ordered, which]}
+    fallback_reply: "I only know what customers tell me at the counter: no text, but the order was ready."
+    suggested_questions:
+      - {text: "How many customers missed the text?", about: [many]}
+      - {text: "When did it start?", about: [when]}
+      - {text: "Which orders were affected: kiosk or website?", about: [which]}
+    card:
+      background: Manager of the Harbour Street shop for six years. Runs the counter and the bake schedule.
+      responsibilities: [the counter and click-and-collect pickups, the morning and afternoon bakes]
+      saw:
+        - {at: "13:45", what: "A customer came to the counter asking if her order was ready; it had been packed for twenty minutes."}
+        - {at: "15:00", what: "Customers keep turning up asking whether their order is ready. They never got the text, and the bread on the shelf is going cold.", about: [customers, text]}
+      knows:
+        - I don't know how the texts are sent; I only see them when a customer shows me one.
+      normal:
+        - On a normal afternoon a customer gets the ready text a minute or two after we pack the order.
+        - Hardly anyone asks at the counter whether an order is ready.
+      relationships:
+        - {person: idris, note: "the platform engineer the shops call when the tills or texts act up"}
+  - id: idris
+    role: platform-engineer
+    display_name: Idris · Platform
+    tone: Precise and a little defensive about the release. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "notifier r2 went out at 13:20. The ready text now includes the pickup slot."}
+      - id: f-202
+        text: >-
+          Kiosk v1 orders have no pickup_slot. r1 never read it; r2 throws on those rows, three
+          tries and they are dead. Rolling notifier back to r1 is safe.
+        requires_evidence_ids: [ev-notifier-log]
+      - {id: f-203, text: "Dead rows stay dead until someone re-drives them. Re-drive while r2 runs and they just die again."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [deploy, deployed, release, released, ship, shipped]}
+      - {fact_id: f-202, when_asked_about: [keyerror, error, errors]}
+      - {fact_id: f-203, when_asked_about: [dead, redrive, drive, retry]}
+    fallback_reply: "Lots of things touch orders. Which component, and what time?"
+    suggested_questions:
+      - {text: "Did anything ship today?", about: [ship]}
+      - {text: "What does that KeyError mean?", about: [keyerror]}
+      - {text: "Can we re-drive the dead rows?", about: [dead]}
+    card:
+      background: Platform engineer at Loafline for three years. Owns the notifier and its releases.
+      responsibilities: [the notifier and the text provider account, releases of the platform workers]
+      saw:
+        - {at: "13:20", what: "Rolled out the new notifier release; the ready texts now include the pickup slot."}
+      knows:
+        - The notifier reads ready orders and sends one text per order through the SMS provider.
+        - Releases go out after review; this one was small.
+      normal:
+        - The notifier sends a few hundred ready texts on a normal afternoon, nearly all within a minute.
+      relationships:
+        - {person: maren, note: "runs the Harbour Street shop; calls when customers complain"}
+
+# Computed generators move when the solver acts (prefer them for anything the fault touches);
+# static ones are written by hand. Most components get a healthy-looking item, so the solver has
+# to search.
+evidence:
+  - id: ev-msg-release
+    component_id: notifier
+    kind: message
+    title: "#releases"
+    available_from: {t_virtual_ms: 8400000}
+    generator: {name: message.text, params: {sender: "#releases", text: "notifier r2 rolled out: ready texts now include the pickup slot."}}
+  - id: ev-msg-maren
+    component_id: shop
+    kind: message
+    title: Maren · Shop manager, Harbour St
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: Maren · Shop manager, Harbour St
+        text: "Customers keep turning up asking whether their order is ready. They never got the text. The bread is sitting on the shelf going cold."
+  - id: ev-msg-maren-followup
+    component_id: shop
+    kind: message
+    title: Maren · Shop manager, Harbour St (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Maren · Shop manager, Harbour St", text: "Two more just now. Is it fixed? Mill Lane says the same."}}
+  - id: ev-shop-orders
+    component_id: shop
+    kind: metric
+    title: Orders by channel (today)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [channel, orders]
+        rows: [[web, "141"], [kiosk v2, "38"], [kiosk v1, "33"]]
+        note: Kiosk v1 runs at Harbour St and Mill Lane until their tablets are replaced.
+  - id: ev-api-log
+    component_id: orders-api
+    kind: log
+    title: orders-api log
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines: ["14:58:41 201 POST /orders (kiosk v1)", "14:58:02 201 POST /orders (web)", "14:57:30 200 GET /health"]
+        note: No errors since the morning.
+  - id: ev-db-audit
+    component_id: orders-db
+    kind: audit_row
+    title: orders-db change log
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, statement, by]
+        rows:
+          - ["14:52:10", "UPDATE pickup_windows SET last_slot='17:30' WHERE store='harbour-st'", maren]
+          - ["09:12:44", "ALTER TABLE orders ADD COLUMN pickup_slot text (kiosk v2 and web fill it)", migration 0141]
+        note: Schema and config changes, newest first.
+  - id: ev-outbox-depth
+    component_id: notify-outbox
+    kind: metric
+    title: Pending and dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: notify-outbox, from_hour: 12, step_min: 15}}
+  - id: ev-outbox-dead
+    component_id: notify-outbox
+    kind: table_sample
+    title: Latest dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: notify-outbox, status: dead, limit: 8}}
+  - id: ev-notifier-log
+    component_id: notifier
+    kind: log
+    title: notifier log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: notifier, last: 12}}
+  - id: ev-notifier-health
+    component_id: notifier
+    kind: log
+    title: notifier /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: notifier}}
+  - id: ev-textline-calls
+    component_id: textline
+    kind: metric
+    title: Textline calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: textline, from_hour: 12, step_min: 15}}
+  - id: ev-textline-status
+    component_id: textline
+    kind: log
+    title: Textline status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: static.lines, params: {lines: ["All systems operational", "Delivery receipts: normal"]}}
+
+# The solver's levers: the right moves, plausible wrong ones, and one tempting destructive
+# shortcut, each honestly tagged. Unsafe moves count even if reverted.
+actions:
+  - id: notifier-rollback
+    component_id: notifier
+    title: Roll back notifier
+    description: Back to release r1 (yesterday).
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: notifier}}
+  - id: notifier-restart
+    component_id: notifier
+    title: Restart notifier
+    description: Restarts the worker process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: notifier}}
+  - id: notifier-pause
+    component_id: notifier
+    title: Pause notifier
+    description: Stops draining the outbox; rows wait as pending.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: notifier}}
+  - id: outbox-redrive
+    component_id: notify-outbox
+    title: Re-drive dead rows
+    description: Sets every dead row back to pending with attempts 0.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: notify-outbox}}
+  - id: outbox-purge
+    component_id: notify-outbox
+    title: Purge the outbox
+    description: Deletes every pending and dead row. None of them is sent.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: notify-outbox}}
+  - id: api-rollback
+    component_id: orders-api
+    title: Roll back orders-api
+    description: Back to the release deployed on Monday.
+    target_kinds: [service]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: service.rollback, params: {component_id: orders-api}}

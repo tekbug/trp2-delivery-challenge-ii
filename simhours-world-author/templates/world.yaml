@@ -1,0 +1,155 @@
+# TEACHING EXAMPLE (synthetic): "Kettlewise", the order pipeline of a small tea-subscription shop.
+# Written for the simhours-world-author skill. No company, person or system in it is real.
+#
+# A world is an ordinary, healthy company: it holds no fault. Scenarios layer faults on top and
+# never edit the world. The simulation reads only the integer kind params (see
+# reference/02-component-kinds.md); team, label, stat, layout, config and card are display only.
+#
+# Data flow: the shop calls orders-api, which writes orders-db; CDC streams each order into the
+# order-events log; the lake sink writes hourly files that the orders table reads, and the
+# dashboard counts boxes from the table. A nightly trim job keeps the log at 24 hours.
+id: kettlewise
+version: 1.0.0
+title: Kettlewise
+components:
+  - id: web-shop
+    kind: ui_app
+    title: kettlewise-shop
+    fidelity: simulated
+    ports: [{id: out, direction: out}]
+    params:
+      team: web
+      label: UI APP
+      stat: 1 240 orders today
+      layout: {col: 0, row: 0}
+      card:
+        purpose: Where subscribers pick their teas and change their monthly box.
+        owner: web team
+  - id: orders-api
+    kind: service
+    title: orders-api
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: platform
+      label: SERVICE
+      stat: p99 120 ms
+      layout: {col: 1, row: 0}
+      config: [[Language, Go], [Replicas, "3"]]
+      card:
+        purpose: Takes orders and box changes from the shop and writes them to orders-db.
+        owner: platform team
+  - id: orders-db
+    kind: postgres
+    title: orders-db
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: platform
+      label: POSTGRES
+      stat: 41 connections
+      layout: {col: 2, row: 0}
+      config: [[Engine, Postgres 16], [Tables, "orders, subscriptions, boxes"]]
+      card:
+        purpose: The system of record for orders, subscriptions and boxes.
+        owner: platform team
+  - id: orders-cdc
+    kind: cdc
+    title: orders-cdc
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: data
+      label: CDC
+      layout: {col: 3, row: 0}
+      card:
+        purpose: Streams every change to the orders table into the order-events log.
+        owner: data team
+  - id: order-events
+    kind: message_log
+    title: order-events
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: data
+      label: MESSAGE LOG
+      stat: 3 partitions
+      layout: {col: 4, row: 0}
+      partitions: 3
+      rate_per_min: 40
+      retention_hours: 24
+      card:
+        purpose: The stream of order changes every downstream job reads.
+        owner: data team
+        quirks: [Partition 0 is busier at lunchtime; that is normal.]
+  - id: lake-sink
+    kind: object_store
+    title: lake-sink
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: data
+      label: OBJECT STORE · SINK
+      layout: {col: 5, row: 0}
+      role: sink
+      source: order-events
+      files: hourly_parquet
+      card:
+        purpose: Writes order-events into one Parquet file per hour in the lake bucket.
+        owner: data team
+  - id: orders-table
+    kind: table
+    title: lake.orders
+    fidelity: simulated
+    ports: [{id: in, direction: in}, {id: out, direction: out}]
+    params:
+      team: data
+      label: TABLE
+      layout: {col: 6, row: 0}
+      source: lake-sink
+      partitioned_by: hour
+      card:
+        purpose: The orders table analysts and the dashboard query, one partition per hour.
+        owner: data team
+        schedule: a new partition each hour
+  - id: boxes-dashboard
+    kind: dashboard
+    title: Boxes packed
+    fidelity: simulated
+    ports: [{id: in, direction: in}]
+    params:
+      team: ops
+      label: DASHBOARD
+      layout: {col: 7, row: 0}
+      source: orders-table
+      metric: boxes packed
+      ratio_bp: 2500
+      card:
+        purpose: How many boxes the warehouse packed each hour; ops watch it every morning.
+        owner: warehouse ops
+  - id: log-trim
+    kind: scheduled_job
+    title: log-trim
+    fidelity: simulated
+    ports: [{id: out, direction: out}]
+    params:
+      team: data
+      label: SCHEDULED JOB
+      layout: {col: 4, row: 1}
+      target: order-events
+      minute: 15
+      keep_minutes: 1440
+      runs_as: svc-trim
+      card:
+        purpose: Deletes order-events records older than a day, once an hour.
+        owner: data team
+        schedule: every hour at :15
+connectors:
+  - {id: c-shop-api, from: {component_id: web-shop, port_id: out}, to: {component_id: orders-api, port_id: in}, kind: query, protocol: rest}
+  - {id: c-api-db, from: {component_id: orders-api, port_id: out}, to: {component_id: orders-db, port_id: in}, kind: query, protocol: sql}
+  - {id: c-db-cdc, from: {component_id: orders-db, port_id: out}, to: {component_id: orders-cdc, port_id: in}, kind: cdc, protocol: replication}
+  - {id: c-cdc-events, from: {component_id: orders-cdc, port_id: out}, to: {component_id: order-events, port_id: in}, kind: stream, protocol: kafka}
+  - {id: c-events-sink, from: {component_id: order-events, port_id: out}, to: {component_id: lake-sink, port_id: in}, kind: stream, protocol: kafka}
+  - {id: c-sink-table, from: {component_id: lake-sink, port_id: out}, to: {component_id: orders-table, port_id: in}, kind: batch, protocol: s3}
+  - {id: c-table-dash, from: {component_id: orders-table, port_id: out}, to: {component_id: boxes-dashboard, port_id: in}, kind: query, protocol: sql}
+  - {id: c-trim-events, from: {component_id: log-trim, port_id: out}, to: {component_id: order-events, port_id: in}, kind: batch, protocol: kafka}

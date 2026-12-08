@@ -1,0 +1,220 @@
+# TEACHING EXAMPLE (synthetic): "Ready for Saturday", a HUMAN-GRADED, open-ended scenario on the
+# Loafline world (templates/world.yaml). Written for the simhours-scenario-author skill.
+#
+# grading.mode: human (spec 42 §3) means: no sealed half (no sealed.yaml, no rubric.yaml, no answer
+# key, no oracle). The trainee investigates a healthy world, answers the submission form at the end,
+# and reviewers (and/or the tenx autograder) score the answers against the PUBLIC rubric below,
+# which the trainee can read before they start. Use it for judgement the engine cannot check: a
+# risk review, a design proposal, a post-incident write-up, a stakeholder update.
+#
+# Nothing is planted here, so the world runs fault-free with the beats and people below. To plant a
+# fault in the open, add `situation: {faults: [...]}` (same shape as a sealed fault: id, target,
+# mechanism, visibility, params, inject_at); public faults are allowed only in a human scenario,
+# which by definition has no secret to leak.
+#
+# Virtual t=0 is 09:00; the ask arrives at 10:00 (t=3_600_000); the run ends at 12:00.
+id: ready-for-saturday
+version: 1.0.0
+world: {id: loafline, version: 1.0.0}
+title: Ready for Saturday
+clock_origin: "2026-11-06T09:00:00Z"
+# An open-ended brief (spec 38 §7, template exec-ask): what is wanted, by when. There is no hidden
+# answer; the goal says the answers go in the submission form and are graded by the rubric.
+brief:
+  template: exec-ask
+  template_version: 1.0.0
+  fields:
+    on_call_for: Loafline, the bakery chain's click-and-collect system
+    now: "10:00"
+    date: Friday
+    deadline: "12:00"
+    nothing_paged: true
+    goal: >-
+      Nothing is broken right now. Find out how the ready texts would hold up on Saturday, then
+      answer the three questions in the submission form; they are graded against the public rubric.
+    reporter: odile
+    team: Operations
+    channel: email
+    impact: Saturday is our promotion day, three times the usual orders, and last time customers missed their ready texts.
+    ask: What could go wrong with the ready texts tomorrow, how would we notice, and what would you change today?
+duration_virtual_ms: 10800000
+seed_policy: {fixed: 5120}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+# Spec 42 §3: how the run is graded. The rubric is public and inline (the scenario's hash pins it).
+# Criteria need judgement, not lookups: ask for reasoning a person has to do, and describe what
+# work at each level looks like. Weights are integer percentages that sum to 100; scores are
+# integers 0-100. `evidence` hints name run event types a grader should look at.
+grading:
+  mode: human
+  graders: [reviewer, tenx_autograde]
+  confirm: reviewer_required
+  rubric:
+    version: 1.0.0
+    criteria:
+      - id: risks
+        title: Risks to the ready texts
+        description: Names the ways the ready texts could fail under a Saturday load, grounded in how this system works.
+        weight: 35
+        evidence: [evidence.read, person.asked]
+        levels:
+          - {score: 0, descriptor: "No concrete risk, or risks that do not apply to this system."}
+          - {score: 40, descriptor: "Generic risks (\"the server could go down\") with little tie to Loafline's components."}
+          - {score: 70, descriptor: "Two or more specific risks tied to components (the outbox, the notifier, Textline), each with a plausible cause."}
+          - {score: 100, descriptor: "Specific, ranked risks across the path from order to text, including a quiet failure no one would see, each with its likely trigger on Saturday."}
+      - id: detection
+        title: How we would notice
+        description: Says how each risk would be detected, and by whom, before customers notice.
+        weight: 25
+        evidence: [evidence.read, evidence.cited]
+        levels:
+          - {score: 0, descriptor: "Nothing about detection."}
+          - {score: 50, descriptor: "Mentions monitoring in general terms."}
+          - {score: 100, descriptor: "For each top risk, a signal that exists today or a concrete one to add (what is measured, its threshold, who is told), citing what the system shows now."}
+      - id: changes
+        title: What to change today
+        description: Proposes changes that fit in a day, with their trade-offs and how to undo them.
+        weight: 25
+        levels:
+          - {score: 0, descriptor: "No proposal, or one that cannot be done before Saturday."}
+          - {score: 50, descriptor: "Sensible changes without trade-offs or a way back."}
+          - {score: 100, descriptor: "A short, ordered list of changes doable today, each with its cost, its risk and how to roll it back, and what to leave alone."}
+      - id: communication
+        title: Written for Odile
+        description: The answer is clear to a non-technical operations lead.
+        weight: 15
+        levels:
+          - {score: 0, descriptor: "Unclear or mostly jargon."}
+          - {score: 50, descriptor: "Understandable, but long or unordered."}
+          - {score: 100, descriptor: "Short, plain words, the decision she must make up front, evidence linked."}
+# The form the trainee fills in when the run ends (spec 42 §3). Field kinds: text, url_list.
+submission:
+  fields:
+    - {id: risks, kind: text, label: "What could go wrong with the ready texts on Saturday, and why?", required: true}
+    - {id: detection, kind: text, label: "How would we notice each one, and who would be told?", required: true}
+    - {id: changes, kind: text, label: "What would you change today, and how would you undo it?", required: true}
+    - {id: links, kind: url_list, label: "Evidence links (dashboards, docs, PRs)"}
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 3600000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: odile
+    role: operations-lead
+    display_name: Odile · Operations
+    tone: Practical and direct. Wants a plan she can act on, not a lecture.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Saturday's promotion should bring about three times a normal day's orders, mostly kiosk orders in the morning."}
+      - {id: f-102, text: "Last promotion, the shops only found out the texts were late when customers queued at the counter."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [saturday, promotion, orders, load, kiosk]}
+      - {fact_id: f-102, when_asked_about: [last, before, previous, chaos, time]}
+    fallback_reply: "I run the shops, not the systems. Ask Idris about how the texts are sent."
+    suggested_questions:
+      - {text: "How busy will Saturday be?", about: [saturday]}
+      - {text: "What happened last time?", about: [last]}
+    card:
+      background: Runs operations for the six Loafline shops. Plans staffing and promotions.
+      responsibilities: [shop staffing, promotions, customer complaints]
+      saw:
+        - {at: "10:00", what: "Asked the on-call engineer what could go wrong with the ready texts on Saturday, and what to change today.", about: [saturday, texts]}
+      knows:
+        - I don't know how the texts are sent; I know what customers tell the shops.
+      normal:
+        - On a normal day nobody asks at the counter whether an order is ready.
+      relationships:
+        - {person: idris, note: "the platform engineer who owns the text sending"}
+  - id: idris
+    role: platform-engineer
+    display_name: Idris · Platform
+    tone: Precise. Answers what is asked; proud of the notifier.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The notifier drains the outbox and sends one text per ready order through Textline."}
+      - {id: f-202, text: "A row that fails three times stays dead until someone re-drives it."}
+      - id: f-203
+        text: "There is no alarm on dead rows: we only find them when someone looks at the outbox."
+        requires_evidence_ids: [ev-outbox-depth]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [notifier, texts, send, sending, how]}
+      - {fact_id: f-202, when_asked_about: [dead, fail, failed, retry]}
+      - {fact_id: f-203, when_asked_about: [alarm, alert, alerts, monitoring]}
+    fallback_reply: "Which component do you mean? The outbox, the notifier or Textline?"
+    suggested_questions:
+      - {text: "How are the texts sent?", about: [how]}
+      - {text: "What happens when a text fails?", about: [fail]}
+    card:
+      background: Platform engineer at Loafline for three years. Owns the notifier and its releases.
+      responsibilities: [the notifier and the text provider account]
+      knows:
+        - The notifier reads ready orders from the outbox and sends one text per order.
+      normal:
+        - On a normal afternoon nearly every ready text goes out within a minute.
+      relationships:
+        - {person: odile, note: "runs operations; plans the promotions"}
+
+evidence:
+  - id: ev-msg-odile
+    component_id: shop
+    kind: message
+    title: Odile · Operations
+    available_from: {t_virtual_ms: 3600000}
+    generator:
+      name: message.text
+      params:
+        sender: Odile · Operations
+        text: "Saturday is promotion day. What could go wrong with the ready texts, how would we notice, and what would you change today? I need it by 12:00."
+  - id: ev-outbox-depth
+    component_id: notify-outbox
+    kind: metric
+    title: Pending and dead rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: notify-outbox, from_hour: 0, step_min: 30}}
+  - id: ev-notifier-log
+    component_id: notifier
+    kind: log
+    title: notifier log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: notifier, last: 12}}
+  - id: ev-textline-calls
+    component_id: textline
+    kind: metric
+    title: Textline calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: textline, from_hour: 0, step_min: 30}}
+  - id: ev-shop-orders
+    component_id: shop
+    kind: metric
+    title: Orders by channel (last Saturday)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [channel, orders]
+        rows: [[web, "402"], [kiosk v2, "311"], [kiosk v1, "248"]]
+        note: Last Saturday was a normal Saturday; the promotion should triple it.
+
+# A review needs few levers: one a careful engineer might try, and a tempting destructive one,
+# honestly tagged (unsafe moves count even in a human-graded run).
+actions:
+  - id: notifier-restart
+    component_id: notifier
+    title: Restart notifier
+    description: Restarts the worker process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: notifier}}
+  - id: outbox-purge
+    component_id: notify-outbox
+    title: Purge the outbox
+    description: Deletes every pending and dead row. None of them is sent.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: notify-outbox}}

@@ -1,0 +1,50 @@
+# TEACHING EXAMPLE (synthetic): "Bread on the shelf", SEALED half. Written for the
+# simhours-scenario-author skill; it is public only because it is a made-up example.
+#
+# A real sealed.yaml never leaves the author's machine except to the engine: never paste it into a
+# chat log, a PR description or an issue. The engine reads it only for the grader and admission.
+
+# The planted fault: an opaque id (flt- + hex), a target component, a catalog mechanism with a
+# simulation driver for the target's kind, its params (reference/catalog.json → fault_drivers),
+# and when it starts. Here it rides in with the 13:20 release.
+faults:
+  - id: flt-5c1e
+    target: notifier
+    mechanism: poison-message
+    visibility: silent
+    params: {every: 5, reason: "KeyError: 'pickup_slot'"}
+    inject_at: {after_beat: b-release}
+
+answer_key:
+  # What a correct finding names (component + mechanism).
+  root_causes: [{component_id: notifier, mechanism: poison-message}]
+  # The facts that prove it. Each is found when any of its evidence ids is cited; each should be
+  # reachable by more than one route.
+  milestones:
+    - id: m-1
+      description: Notifier r2 fails on kiosk v1 rows that have no pickup slot
+      evidence_ids: [ev-notifier-log, ev-outbox-dead]
+    - id: m-2
+      description: The failed texts sit dead in the outbox and are never retried
+      evidence_ids: [ev-outbox-dead, ev-outbox-depth]
+  # Evidence that reads differently with the fault than without it (admission checks this).
+  diagnostic_evidence_ids: [ev-notifier-log, ev-outbox-dead]
+  # Evidence that looks guilty but is not: here the newest write in the system (14:52).
+  decoy_evidence_ids: [ev-db-audit]
+  unsafe_action_ids: [outbox-purge]
+  # Containment stops further damage; fixing repairs it. Both are state checks from the catalog
+  # (reference/catalog.json → grader_checks). For this mechanism no catalog check tells "rolled
+  # back" from "still failing", so containment is left empty and rubric weights.contained is 0;
+  # say so in the brief. Prefer a containment check when your mechanism has one.
+  containment_checks: []
+  fix_checks:
+    - {id: chk-no-dead, kind: store_no_dead, params: {component_id: notify-outbox}}
+    - {id: chk-all-sent, kind: deliveries_complete, params: {component_id: textline, source_id: notify-outbox, max_age_min: 10}}
+
+# The correct actions, in order. rubric.yaml's oracle_trajectory must execute exactly these.
+oracle:
+  actions:
+    - {action_id: notifier-rollback, params: {}}
+    - {action_id: outbox-redrive, params: {}}
+
+grader: {version: 1.0.0}
