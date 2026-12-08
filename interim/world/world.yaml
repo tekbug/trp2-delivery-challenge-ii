@@ -19,7 +19,7 @@
 # software component software/usage-meter@1.0.0: a software world needs at least one. Connectors
 # name ports as <component>.<port>. Checked on the engine with world_validate (no issues).
 id: software/copperline-agents
-version: 1.0.0
+version: 1.1.0
 domain: software
 title: Copperline agent platform
 components:
@@ -71,10 +71,10 @@ components:
       retry_after_min: 1
       backoff: fixed
       producers:
-        - {id: payments, per_min: 5, attrs: {campaign: payments, source: engine, channel: frontier}}
-        - {id: auth, per_min: 2, attrs: {campaign: auth, source: engine, channel: frontier}}
-        - {id: ledger, per_min: 4, attrs: {campaign: ledger, source: engine}}
-        - {id: platform, per_min: 7, attrs: {campaign: platform, source: engine}}
+        - {id: payments, per_min: 1, attrs: {campaign: payments, source: engine, channel: frontier}}
+        - {id: auth, per_min: 1, attrs: {campaign: auth, source: engine, channel: frontier}}
+        - {id: ledger, per_min: 1, attrs: {campaign: ledger, source: engine}}
+        - {id: platform, per_min: 1, attrs: {campaign: platform, source: engine}}
         - {id: pinned, per_min: 1, attrs: {campaign: platform, source: manual, channel: frontier}}
       mix:
         channel: {frontier: 2500, standard: 2500, economy: 3000, local: 2000}
@@ -132,7 +132,7 @@ components:
       target: anthropic
       routes:
         channel: {frontier: anthropic, standard: anthropic, economy: anthropic, local: local-models}
-      batch_per_min: 300
+      batch_per_min: 120
       jobs:
         - {id: price-sync, every_min: 60, do: refresh, provider: model-catalog, calls: 1}
   - id: model-catalog
@@ -152,21 +152,42 @@ components:
         owner: Platform Infrastructure
         quirks:
           - "Cache multipliers are per model, not per provider: Haiku's cache read is 0.1×, Opus's and Sonnet's 0.05×."
+  - id: decision-traces
+    use: builtin/message_log@1
+    title: decision-traces
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      team: devprod
+      label: MESSAGE LOG · DECISION TRACES
+      stat: 1 partition · JSONL stream
+      layout: {col: 2, row: 2}
+      config:
+        - [Stream, "one JSONL decision record per routed LLM call"]
+        - [Fields, "engine advice, rules fired, stay and switch estimates, reported usage"]
+        - [Retention, "7 days live; archived to trace-store for 90 days"]
+      card:
+        purpose: "Live stream of router decision records (JSONL) emitted on every LLM call for observability and replay."
+        owner: Developer Productivity
+        quirks:
+          - "Calls Pi makes internally without invoking extension hooks (such as compaction summaries) never enter this stream."
+      partitions: 1
+      rate_per_min: 2
+      retention_hours: 168
   - id: trace-store
     use: builtin/object_store@1
     title: trace-store
     props:
       ports: [{id: in, direction: in}]
       team: devprod
-      label: OBJECT STORE · DECISION RECORDS
+      label: OBJECT STORE · DECISION ARCHIVE
       stat: 1 file per session
-      layout: {col: 2, row: 2}
+      layout: {col: 2, row: 3}
       config:
-        - [Holds, "decision records (JSONL) and task receipts"]
+        - [Holds, "archived decision records (JSONL) and task receipts"]
         - [Record, "engine advice, rules fired, stay and switch estimates, reported usage"]
         - [Kept, "90 days"]
       card:
-        purpose: "Where the router's decision records and receipts land, one file per Pi session."
+        purpose: "Long-term archive of router decision records and task receipts, one file per Pi session."
         owner: Developer Productivity
         quirks:
           - "Calls Pi makes for itself without asking the router are not in the decision records."
@@ -259,8 +280,8 @@ components:
       retry_after_min: 1
       backoff: fixed
       producers:
-        - {id: anthropic, per_min: 15, attrs: {source: anthropic}}
-        - {id: local, per_min: 5, attrs: {source: local}}
+        - {id: anthropic, per_min: 3, attrs: {source: anthropic}}
+        - {id: local, per_min: 1, attrs: {source: local}}
   - id: cost-reconciler
     use: builtin/worker@1
     title: cost-reconciler
@@ -279,7 +300,7 @@ components:
         owner: FinOps
       source: usage-events
       target: finops-ledger
-      batch_per_min: 120
+      batch_per_min: 60
   - id: finops-ledger
     use: builtin/external_api@1
     title: FinOps ledger
@@ -311,8 +332,8 @@ components:
       card:
         purpose: "Every provider response's usage, for the lake and the dashboards."
         owner: Data Platform
-      partitions: 4
-      rate_per_min: 5
+      partitions: 2
+      rate_per_min: 2
       retention_hours: 168
   - id: usage-lake
     use: builtin/object_store@1
@@ -459,6 +480,45 @@ components:
             - "Cost reconciler, FinOps ledger, spend tile: FinOps; business hours in #finops, not paged."
             - "llm.usage topic, usage lake, analytics.llm_usage: Data Platform; paged as data on-call."
             - "CI: Build and Release; paged as build on-call."
+  - id: routing-stats
+    use: builtin/stats_board@1
+    title: Routing stats board
+    props:
+      ports: [{id: in, direction: in}]
+      team: devprod
+      label: STATS BOARD · CALLS BY TIER & SOURCE
+      stat: 24h rolling window
+      layout: {col: 3, row: 0}
+      config:
+        - [Shows, "call counts by tier, team and source over 24 hours"]
+        - [Sources, "llm-calls, Anthropic API, Docker Model Runner"]
+        - [Read by, "DevProd on-call, FinOps, team leads"]
+      card:
+        purpose: "Live operational counts of routed calls by tier, team and source, straight from the call queue and providers."
+        owner: Developer Productivity
+        schedule: "continuous, 24-hour rolling window"
+        quirks:
+          - "Reads provider deliveries directly rather than joining against trace-store."
+      sources: [llm-calls, anthropic, local-models]
+      window_hours: 24
+  - id: routing-audit
+    use: builtin/audit_log@1
+    title: Routing audit log
+    props:
+      ports: [{id: in, direction: in}]
+      team: devprod
+      label: AUDIT LOG · PINS & GATE CHANGES
+      stat: gate flips & manual pins
+      layout: {col: 1, row: 2}
+      config:
+        - [Records, "floor-gate changes and manual /model pins by engineer"]
+        - [Kept, "365 days (Security requirement)"]
+      card:
+        purpose: "Audit trail of who changed the policy floor gate and which engineers pinned a model with /model."
+        owner: Developer Productivity
+        quirks:
+          - "Engine-routed calls are written to trace-store; only manual pins and gate state changes appear here."
+      staff: ["Rafa", "Noor", "Ines", "Devon", "Mina"]
   - id: budget-meter
     use: software/usage-meter@1.0.0
     title: agent budget meter
@@ -474,7 +534,8 @@ connectors:
   - {id: c-calls-router, from: llm-calls.out, to: router.in, kind: stream, protocol: json_rpc}
   - {id: c-gate-router, from: floor-gate.out, to: router.in, kind: query, protocol: json_rpc}
   - {id: c-router-catalog, from: router.out, to: model-catalog.in, kind: query, protocol: rest}
-  - {id: c-router-traces, from: router.out, to: trace-store.in, kind: batch, protocol: file}
+  - {id: c-router-decision-traces, from: router.out, to: decision-traces.in, kind: stream, protocol: kafka}
+  - {id: c-decision-traces-store, from: decision-traces.out, to: trace-store.in, kind: batch, protocol: file}
   - {id: c-router-gateway, from: router.out, to: llm-gateway.in, kind: query, protocol: rest}
   - {id: c-gateway-anthropic, from: llm-gateway.out, to: anthropic.in, kind: query, protocol: rest}
   - {id: c-gateway-local, from: llm-gateway.out, to: local-models.in, kind: query, protocol: rest}
@@ -486,4 +547,7 @@ connectors:
   - {id: c-topic-lake, from: llm-usage.out, to: usage-lake.in, kind: stream, protocol: kafka}
   - {id: c-lake-table, from: usage-lake.out, to: usage-table.in, kind: batch, protocol: s3}
   - {id: c-table-tile, from: usage-table.out, to: spend-tile.in, kind: query, protocol: sql}
+  - {id: c-calls-stats, from: llm-calls.out, to: routing-stats.in, kind: query, protocol: rest}
+  - {id: c-gate-audit, from: floor-gate.out, to: routing-audit.in, kind: stream, protocol: json_rpc}
+  - {id: c-router-audit, from: router.out, to: routing-audit.in, kind: stream, protocol: json_rpc}
   - {id: c-topic-meter, from: llm-usage.out, to: budget-meter.usage_in, kind: stream, protocol: kafka}

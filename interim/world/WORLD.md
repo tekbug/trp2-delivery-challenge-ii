@@ -1,4 +1,4 @@
-# The Copperline agent platform (world `software/copperline-agents` 1.0.0, a world v2 in the software domain)
+# The Copperline agent platform (world `software/copperline-agents` 1.1.0, a world v2 in the software domain)
 
 This is the world as the people who run it would describe it. The machine-readable world is `world.yaml`; this page carries the same facts in prose, with where each provider or Pi behaviour comes from (documentation, or our own observation in `interim/observations/`).
 
@@ -70,8 +70,9 @@ $2,500. It reads cached input from the `cached_tokens` field of the normalised e
 
 ## Where to look
 
-- **Decision records:** `trace-store`, one JSONL file per session; `/route explain` in Pi.
+- **Decision records:** `decision-traces` (live JSONL stream per call), archived to `trace-store` (one JSONL file per session); `/route explain` in Pi.
 - **Receipts:** printed at the end of each task, also kept in `trace-store`.
+- **Routing stats & audit:** `routing-stats` (24h rolling call counts by tier, team and source directly from `llm-calls` and providers); `routing-audit` (audit trail of floor-gate changes and manual `/model` pins).
 - **Cost:** the spend tile (hourly, from the usage lake); the FinOps ledger (per team, per call);
   the agent budget meter (today's spend against the budget, and its alerts); the providers' own
   usage exports.
