@@ -13,7 +13,9 @@
 # units may sit beside it). The bundled checkers only read world v1, so this script:
 #   - checks the world v2's shape offline (scripts/simhours_world.py check),
 #   - lints every id-like field against the engine's slug pattern (scripts/simhours_slugs.py),
-#     which the skills' check.py does not fully cover, and
+#     which the skills' check.py does not fully cover,
+#   - validates every params block against the catalog's JSON Schemas with a full validator
+#     (scripts/simhours_params.py): check.py skips map-typed params such as `where`, and
 #   - runs the scenario checker against a v1 view of the world's units, staged under dist/ and
 #     never packed (incident scenarios only name units).
 # The engine is the authority on the world v2 itself: run world_validate / scenario_check over the
@@ -22,6 +24,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/.venv/bin/python"
 [ -x "$PY" ] || { python3 -m venv "$ROOT/.venv" && "$ROOT/.venv/bin/pip" install -q pyyaml; }
+"$PY" -c "import jsonschema" 2>/dev/null || "$ROOT/.venv/bin/pip" install -q jsonschema
 SRC="$ROOT/interim/world"
 OUT="$ROOT/dist/simhours"
 STAGE="$OUT/stage"
@@ -47,6 +50,10 @@ for dir in "$SRC"/scenarios/*/; do
 	"$PY" -I "$ROOT/simhours-scenario-author/scripts/check.py" "$STAGE/$id"
 	"$PY" -I "$ROOT/scripts/simhours_slugs.py" "$dir"/{scenario,sealed,rubric}.yaml
 done
+
+echo "== params (every effect, generator, fault, check and unit against the catalog)"
+"$PY" -I "$ROOT/scripts/simhours_params.py" "$ROOT/simhours-scenario-author/reference/catalog.json" \
+	"$SRC/world.yaml" "$SRC"/scenarios/*/
 
 [ "$mode" = pack ] || exit 0
 zip="$OUT/copperline-bundle.zip"
