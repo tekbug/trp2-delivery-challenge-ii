@@ -1,0 +1,26 @@
+# Probe-only policy: two names for the same tiny local model, so the router can be exercised
+# (decisions, switches, records) before Flint and the cloud models are available.
+version: 0.0.1-probe
+effective: 2026-12-08
+models:
+  - id: local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m
+    tier: 0
+  - id: localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m
+    tier: 1
+when_routing_is_off: local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m
+limits:
+  cost_ceiling_per_task_usd: 1.0
+  latency_target_per_call_s: 60
+floors:
+  - id: FLOOR-AUTH
+    paths: ["auth/**", "**/auth/**"]
+    min_tier: 1
+step_up:
+  - id: UP-FAILED-COMMANDS
+    when: { failed_commands_in_a_row: 1 }
+    by_tiers: 1
+step_down: []
+no_switch:
+  - id: HOLD-MID-TOOL-SEQUENCE
+  - id: HOLD-MIN-DWELL
+    min_turns_between_switches: 1
