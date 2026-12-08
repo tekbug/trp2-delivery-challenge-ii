@@ -2,11 +2,13 @@
 
 | File | What it is |
 |---|---|
-| `world.yaml` | The Copperline agent platform as a Sim Hours world, id `copperline-agents` 1.0.0. The id field is a plain slug: the project puts the world in its software domain and adds the handle itself (stored as `software/<handle>-copperline-agents`). |
+| `world.yaml` | The Copperline agent platform as a Sim Hours world v2, id `software/copperline-agents` 1.0.0, `domain: software`. 19 blocks are units (`use: builtin/<kind>@1`, ports in `props.ports`); `budget-meter` is the software component `software/usage-meter@1.0.0`, which a software world needs at least one of. The engine adds the handle to the id itself. |
 | `WORLD.md` | The same world in prose: the call flow, model pool, prices and cache behaviour (documented or observed), owners, paging, where to look. |
 | `scenarios/<id>/` | One incident each: `scenario.yaml` (public half), `sealed.yaml` and `rubric.yaml` (sealed half). Every scenario pins the world above. |
 
-This folder has the layout of the project bundle (authoring guide §10.1): `world.yaml` and `scenarios/<id>/{scenario,sealed,rubric}.yaml`. `scripts/simhours.sh` checks it offline with the skills' `check.py` and packs it as `dist/simhours/copperline-bundle.zip` (gitignored, because it holds the sealed halves). On Sim Hours: Project card → **Upload package (zip)** → **Check** (nothing is kept) → **Save drafts** only once Check is clean. The engine's verdict is the one that counts (`ADMISSION.md`). Keep plain ids: the engine adds the handle itself.
+This folder has the layout of the project bundle (authoring guide §10.1): `world.yaml` and `scenarios/<id>/{scenario,sealed,rubric}.yaml`. `scripts/simhours.sh` checks it offline and packs it as `dist/simhours/copperline-bundle.zip` (gitignored, because it holds the sealed halves). On Sim Hours: Project card → **Upload package (zip)** → **Check** (nothing is kept) → **Save drafts** only once Check is clean. The engine's verdict is the one that counts (`ADMISSION.md`). Keep the ids as written: the engine adds the handle itself.
+
+The skills' `check.py` only reads world v1. So the script checks the world v2's shape with `scripts/simhours_world.py` and runs the scenario `check.py` against a v1 view of the units, staged under `dist/` and never packed (incident scenarios only name units). The world v2 itself is checked on the engine: `world_validate` and `scenario_check` over the swan MCP (both keep nothing), or Check on the Project card. Never save over MCP.
 
 ## Incidents
 
@@ -38,3 +40,4 @@ This folder has the layout of the project bundle (authoring guide §10.1): `worl
 - The router is one worker; in reality there is one instance per Pi session. Its `price-sync` job stands for each instance refreshing its price table.
 - Tiers are a message attribute (`channel`) set when a call is created, rather than computed by the engine at dispatch.
 - The knowledge base has no connector: people read it, systems don't (the world check's one warning).
+- The budget meter is FinOps' only composed component; its alert output is not wired to anything, since alerts reach FinOps by hand, in business hours.

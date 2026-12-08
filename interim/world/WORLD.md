@@ -1,4 +1,4 @@
-# The Copperline agent platform (world `copperline-agents` 1.0.0, stored in the project's software domain)
+# The Copperline agent platform (world `software/copperline-agents` 1.0.0, a world v2 in the software domain)
 
 This is the world as the people who run it would describe it. The machine-readable world is `world.yaml`; this page carries the same facts in prose, with where each provider or Pi behaviour comes from (documentation, or our own observation in `interim/observations/`).
 
@@ -44,6 +44,10 @@ separately as `cache_read_input_tokens` (documentation). The local runner report
 `prompt_tokens` **includes** the cached part, given in `prompt_tokens_details.cached_tokens` (own
 observation). The usage adapter turns both into one `llm.usage` shape.
 
+FinOps' **agent budget meter** reads `llm.usage` too. It prices each event (cached input at
+0.05× the input price, output at 5×) and alerts when the day's agent spend passes the budget,
+$2,500. It reads cached input from the `cached_tokens` field of the normalised event.
+
 ## Pi behaviour the router relies on
 
 - A model change made during a run (`pi.setModel`) applies at the **next LLM call**, not the next
@@ -60,7 +64,7 @@ observation). The usage adapter turns both into one `llm.usage` shape.
 | Pi images, copperline-router, `policy.yaml` | Developer Productivity (DevProd) | agent-platform on-call (DevProd rotation) |
 | Policy floors (`FLOOR-PAYMENTS`, `FLOOR-AUTH`) | DevProd; changes need Payments and Security review | agent-platform on-call |
 | LLM gateway, usage adapter, model catalogue | Platform Infrastructure | infra on-call |
-| Cost reconciler, FinOps ledger, spend tile | FinOps | nobody: business hours, #finops |
+| Cost reconciler, FinOps ledger, spend tile, agent budget meter | FinOps | nobody: business hours, #finops |
 | `llm.usage` topic, usage lake, usage table | Data Platform | data on-call |
 | CI for agent-authored pull requests | Build and Release | build on-call |
 
@@ -69,6 +73,7 @@ observation). The usage adapter turns both into one `llm.usage` shape.
 - **Decision records:** `trace-store`, one JSONL file per session; `/route explain` in Pi.
 - **Receipts:** printed at the end of each task, also kept in `trace-store`.
 - **Cost:** the spend tile (hourly, from the usage lake); the FinOps ledger (per team, per call);
-  the providers' own usage exports.
+  the agent budget meter (today's spend against the budget, and its alerts); the providers' own
+  usage exports.
 - **CI:** the build page of each pull request; agent-authored ones are labelled.
 - **Runbooks and the policy in plain English:** the platform knowledge base.

@@ -8,7 +8,7 @@
 # answer key and the oracle.
 id: settlement-on-the-small-model
 version: 1.0.0
-world: {id: copperline-agents, version: 1.0.0}
+world: {id: software/copperline-agents, version: 1.0.0}
 title: Settlement tests on the small model
 clock_origin: "2026-12-09T09:00:00Z"
 brief:

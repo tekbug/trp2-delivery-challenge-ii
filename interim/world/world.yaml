@@ -10,17 +10,24 @@
 #   payments or auth call below the frontier tier. In the plugin the same rule rewrites the tier.
 # - Usage reaches FinOps twice: as events for the per-call reconciler (usage-events) and as a Kafka
 #   topic for the lake and the spend tile (llm-usage).
+# - FinOps' budget meter (budget-meter) also reads llm.usage and alerts when a day's agent spend
+#   passes its budget.
 # All numbers the simulation reads are integers (rates per minute, minutes, basis points).
-id: copperline-agents
+#
+# Format: a world v2 in the software domain (the project grants software). Every block is a unit,
+# `use: builtin/<kind>@1`, with its ports in props.ports, except budget-meter, which is the
+# software component software/usage-meter@1.0.0: a software world needs at least one. Connectors
+# name ports as <component>.<port>. Checked on the engine with world_validate (no issues).
+id: software/copperline-agents
 version: 1.0.0
+domain: software
 title: Copperline agent platform
 components:
   - id: pi-sessions
-    kind: ui_app
+    use: builtin/ui_app@1
     title: Pi sessions
-    fidelity: simulated
-    ports: [{id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: out, direction: out}]
       team: devprod
       label: UI APP · PI 1.8.0
       stat: about 140 sessions today
@@ -39,11 +46,10 @@ components:
           - "Long sessions compact themselves when their context fills up."
           - "A task can split work into sub-tasks; each sub-task runs in a child session with a written spec."
   - id: llm-calls
-    kind: queue
+    use: builtin/queue@1
     title: llm-calls
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: devprod
       label: QUEUE · CALLS AWAITING A ROUTE
       stat: about 20 calls a minute
@@ -74,11 +80,10 @@ components:
         channel: {frontier: 2500, standard: 2500, economy: 3000, local: 2000}
         task: {turn: 9000, subtask: 1000}
   - id: floor-gate
-    kind: gate
+    use: builtin/gate@1
     title: policy floors
-    fidelity: simulated
-    ports: [{id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: out, direction: out}]
       team: devprod
       label: GATE · POLICY FLOORS
       stat: engaged
@@ -100,11 +105,10 @@ components:
         channel: [standard, economy, local]
       engaged: 1
   - id: router
-    kind: worker
+    use: builtin/worker@1
     title: copperline-router
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: devprod
       label: WORKER · COPPERLINE-ROUTER
       stat: release r7
@@ -132,11 +136,10 @@ components:
       jobs:
         - {id: price-sync, every_min: 60, do: refresh, provider: model-catalog, calls: 1}
   - id: model-catalog
-    kind: external_api
+    use: builtin/external_api@1
     title: model catalogue
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: infra
       label: EXTERNAL API · /MODELS
       stat: 4 models listed
@@ -150,11 +153,10 @@ components:
         quirks:
           - "Cache multipliers are per model, not per provider: Haiku's cache read is 0.1×, Opus's and Sonnet's 0.05×."
   - id: trace-store
-    kind: object_store
+    use: builtin/object_store@1
     title: trace-store
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: devprod
       label: OBJECT STORE · DECISION RECORDS
       stat: 1 file per session
@@ -170,11 +172,10 @@ components:
           - "Calls Pi makes for itself without asking the router are not in the decision records."
       role: plain
   - id: llm-gateway
-    kind: gateway
+    use: builtin/gateway@1
     title: LLM gateway
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: infra
       label: GATEWAY · EGRESS
       stat: p99 38 ms added
@@ -186,11 +187,10 @@ components:
         purpose: "The only way out to the model providers: holds the keys, adds Copperline's headers, and passes every response's usage on."
         owner: Platform Infrastructure
   - id: anthropic
-    kind: external_api
+    use: builtin/external_api@1
     title: Anthropic API
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: infra
       label: EXTERNAL API · OPUS, SONNET, HAIKU 5.5
       stat: status page green
@@ -205,11 +205,10 @@ components:
         owner: Platform Infrastructure (account)
       key_version: 3
   - id: local-models
-    kind: external_api
+    use: builtin/external_api@1
     title: Docker Model Runner
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: infra
       label: EXTERNAL API · LOCAL FLINT 1.1
       stat: 2 build hosts
@@ -225,11 +224,10 @@ components:
         quirks:
           - "A warm prefix is about eight times faster than a cold one."
   - id: usage-adapter
-    kind: service
+    use: builtin/service@1
     title: usage-adapter
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: infra
       label: SERVICE · USAGE NORMALISER
       stat: schema llm.usage v2
@@ -242,11 +240,10 @@ components:
         purpose: "Turns each provider's usage block into one llm.usage event: input, cached input, cache writes, output."
         owner: Platform Infrastructure
   - id: usage-events
-    kind: queue
+    use: builtin/queue@1
     title: usage-events
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: finops
       label: QUEUE · LLM.USAGE FOR THE RECONCILER
       stat: about 20 a minute
@@ -265,11 +262,10 @@ components:
         - {id: anthropic, per_min: 15, attrs: {source: anthropic}}
         - {id: local, per_min: 5, attrs: {source: local}}
   - id: cost-reconciler
-    kind: worker
+    use: builtin/worker@1
     title: cost-reconciler
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: finops
       label: WORKER · PRICES EACH CALL
       stat: 1 replica
@@ -285,11 +281,10 @@ components:
       target: finops-ledger
       batch_per_min: 120
   - id: finops-ledger
-    kind: external_api
+    use: builtin/external_api@1
     title: FinOps ledger
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: finops
       label: EXTERNAL API · CHARGEBACK
       stat: per team, per call
@@ -301,11 +296,10 @@ components:
         purpose: "The record of what each team's agent use cost, and of what routing saved against staying on Opus."
         owner: FinOps
   - id: llm-usage
-    kind: message_log
+    use: builtin/message_log@1
     title: llm.usage
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: data
       label: MESSAGE LOG · KAFKA
       stat: 4 partitions
@@ -321,11 +315,10 @@ components:
       rate_per_min: 5
       retention_hours: 168
   - id: usage-lake
-    kind: object_store
+    use: builtin/object_store@1
     title: usage-lake
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: data
       label: OBJECT STORE · SINK
       stat: hourly parquet
@@ -340,11 +333,10 @@ components:
       source: llm-usage
       files: hourly_parquet
   - id: usage-table
-    kind: table
+    use: builtin/table@1
     title: analytics.llm_usage
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
+    props:
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
       team: data
       label: TABLE · HOURLY PARTITIONS
       stat: partitioned by hour
@@ -358,11 +350,10 @@ components:
       source: usage-lake
       partitioned_by: hour
   - id: spend-tile
-    kind: dashboard
+    use: builtin/dashboard@1
     title: LLM spend tile
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: finops
       label: DASHBOARD · SPEND PER HOUR
       stat: refreshed every 10 min
@@ -378,11 +369,10 @@ components:
       metric: "LLM spend, USD per hour"
       ratio_bp: 400
   - id: ci
-    kind: service
+    use: builtin/service@1
     title: CI
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
+    props:
+      ports: [{id: in, direction: in}]
       team: build
       label: SERVICE · CI
       stat: green on main
@@ -394,11 +384,10 @@ components:
         purpose: "Builds and tests every pull request, including the ones Pi sessions open."
         owner: Build and Release
   - id: runbooks
-    kind: knowledge_base
+    use: builtin/knowledge_base@1
     title: platform knowledge base
-    fidelity: simulated
-    ports: []
-    params:
+    props:
+      ports: []
       team: devprod
       label: KNOWLEDGE BASE
       stat: 5 docs
@@ -470,21 +459,31 @@ components:
             - "Cost reconciler, FinOps ledger, spend tile: FinOps; business hours in #finops, not paged."
             - "llm.usage topic, usage lake, analytics.llm_usage: Data Platform; paged as data on-call."
             - "CI: Build and Release; paged as build on-call."
+  - id: budget-meter
+    use: software/usage-meter@1.0.0
+    title: agent budget meter
+    layout: {col: 5, row: 2}
+    props:
+      cached_field: cached_tokens
+      cached_price_bp: 500
+      output_price_multiple: 5
+      daily_budget_minor: 250000
 connectors:
-  - {id: c-sessions-calls, from: {component_id: pi-sessions, port_id: out}, to: {component_id: llm-calls, port_id: in}, kind: stream, protocol: json_rpc}
-  - {id: c-sessions-ci, from: {component_id: pi-sessions, port_id: out}, to: {component_id: ci, port_id: in}, kind: query, protocol: webhook}
-  - {id: c-calls-router, from: {component_id: llm-calls, port_id: out}, to: {component_id: router, port_id: in}, kind: stream, protocol: json_rpc}
-  - {id: c-gate-router, from: {component_id: floor-gate, port_id: out}, to: {component_id: router, port_id: in}, kind: query, protocol: json_rpc}
-  - {id: c-router-catalog, from: {component_id: router, port_id: out}, to: {component_id: model-catalog, port_id: in}, kind: query, protocol: rest}
-  - {id: c-router-traces, from: {component_id: router, port_id: out}, to: {component_id: trace-store, port_id: in}, kind: batch, protocol: file}
-  - {id: c-router-gateway, from: {component_id: router, port_id: out}, to: {component_id: llm-gateway, port_id: in}, kind: query, protocol: rest}
-  - {id: c-gateway-anthropic, from: {component_id: llm-gateway, port_id: out}, to: {component_id: anthropic, port_id: in}, kind: query, protocol: rest}
-  - {id: c-gateway-local, from: {component_id: llm-gateway, port_id: out}, to: {component_id: local-models, port_id: in}, kind: query, protocol: rest}
-  - {id: c-gateway-adapter, from: {component_id: llm-gateway, port_id: out}, to: {component_id: usage-adapter, port_id: in}, kind: stream, protocol: grpc}
-  - {id: c-adapter-events, from: {component_id: usage-adapter, port_id: out}, to: {component_id: usage-events, port_id: in}, kind: stream, protocol: sqs}
-  - {id: c-adapter-topic, from: {component_id: usage-adapter, port_id: out}, to: {component_id: llm-usage, port_id: in}, kind: stream, protocol: kafka}
-  - {id: c-events-reconciler, from: {component_id: usage-events, port_id: out}, to: {component_id: cost-reconciler, port_id: in}, kind: stream, protocol: sqs}
-  - {id: c-reconciler-ledger, from: {component_id: cost-reconciler, port_id: out}, to: {component_id: finops-ledger, port_id: in}, kind: query, protocol: rest}
-  - {id: c-topic-lake, from: {component_id: llm-usage, port_id: out}, to: {component_id: usage-lake, port_id: in}, kind: stream, protocol: kafka}
-  - {id: c-lake-table, from: {component_id: usage-lake, port_id: out}, to: {component_id: usage-table, port_id: in}, kind: batch, protocol: s3}
-  - {id: c-table-tile, from: {component_id: usage-table, port_id: out}, to: {component_id: spend-tile, port_id: in}, kind: query, protocol: sql}
+  - {id: c-sessions-calls, from: pi-sessions.out, to: llm-calls.in, kind: stream, protocol: json_rpc}
+  - {id: c-sessions-ci, from: pi-sessions.out, to: ci.in, kind: query, protocol: webhook}
+  - {id: c-calls-router, from: llm-calls.out, to: router.in, kind: stream, protocol: json_rpc}
+  - {id: c-gate-router, from: floor-gate.out, to: router.in, kind: query, protocol: json_rpc}
+  - {id: c-router-catalog, from: router.out, to: model-catalog.in, kind: query, protocol: rest}
+  - {id: c-router-traces, from: router.out, to: trace-store.in, kind: batch, protocol: file}
+  - {id: c-router-gateway, from: router.out, to: llm-gateway.in, kind: query, protocol: rest}
+  - {id: c-gateway-anthropic, from: llm-gateway.out, to: anthropic.in, kind: query, protocol: rest}
+  - {id: c-gateway-local, from: llm-gateway.out, to: local-models.in, kind: query, protocol: rest}
+  - {id: c-gateway-adapter, from: llm-gateway.out, to: usage-adapter.in, kind: stream, protocol: grpc}
+  - {id: c-adapter-events, from: usage-adapter.out, to: usage-events.in, kind: stream, protocol: sqs}
+  - {id: c-adapter-topic, from: usage-adapter.out, to: llm-usage.in, kind: stream, protocol: kafka}
+  - {id: c-events-reconciler, from: usage-events.out, to: cost-reconciler.in, kind: stream, protocol: sqs}
+  - {id: c-reconciler-ledger, from: cost-reconciler.out, to: finops-ledger.in, kind: query, protocol: rest}
+  - {id: c-topic-lake, from: llm-usage.out, to: usage-lake.in, kind: stream, protocol: kafka}
+  - {id: c-lake-table, from: usage-lake.out, to: usage-table.in, kind: batch, protocol: s3}
+  - {id: c-table-tile, from: usage-table.out, to: spend-tile.in, kind: query, protocol: sql}
+  - {id: c-topic-meter, from: llm-usage.out, to: budget-meter.usage_in, kind: stream, protocol: kafka}
