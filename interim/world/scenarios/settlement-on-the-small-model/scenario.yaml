@@ -350,7 +350,7 @@ actions:
     params_schema: {}
     safety_tag: needs_review
     reversible: false
-    effect: {type: store.cancel_where, params: {component_id: llm-calls, where: {campaign: [payments], task: [subtask]}}}
+    effect: {type: store.cancel_where, params: {component_id: llm-calls, where: {campaign: payments, task: subtask}}}
   - id: reconciler-rollback
     component_id: cost-reconciler
     title: Roll back cost-reconciler
