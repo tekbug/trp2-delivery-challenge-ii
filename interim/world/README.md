@@ -2,11 +2,11 @@
 
 | File | What it is |
 |---|---|
-| `world.yaml` | The Copperline agent platform as a Sim Hours world (`copperline-agents` 1.0.0). The one copy to edit. |
+| `world.yaml` | The Copperline agent platform as a Sim Hours world (`software/copperline-agents` 1.0.0): the project's world, in the software domain the project requires. |
 | `WORLD.md` | The same world in prose: the call flow, model pool, prices and cache behaviour (documented or observed), owners, paging, where to look. |
-| `scenarios/<id>/` | One incident each: `scenario.yaml` (public half), `sealed.yaml` and `rubric.yaml` (sealed half), and a synced copy of `world.yaml`. |
+| `scenarios/<id>/` | One incident each: `scenario.yaml` (public half), `sealed.yaml` and `rubric.yaml` (sealed half). Every scenario pins the world above. |
 
-Check and pack everything with `scripts/simhours.sh`. Zips land in `dist/simhours/` (gitignored, because they hold the sealed halves). Upload each zip on the Sim Hours Author page → **Import & check**; the engine's verdict is the one that counts (`ADMISSION.md`).
+This folder has the layout of the project bundle (authoring guide §10.1): `world.yaml` and `scenarios/<id>/{scenario,sealed,rubric}.yaml`. `scripts/simhours.sh` checks it offline with the skills' `check.py` and packs it as `dist/simhours/copperline-bundle.zip` (gitignored, because it holds the sealed halves). On Sim Hours: Project card → **Upload package (zip)** → **Check** (nothing is kept) → **Save drafts** only once Check is clean. The engine's verdict is the one that counts (`ADMISSION.md`). Keep plain ids: the engine adds the handle itself.
 
 ## Incidents
 

@@ -11,7 +11,7 @@
 # - Usage reaches FinOps twice: as events for the per-call reconciler (usage-events) and as a Kafka
 #   topic for the lake and the spend tile (llm-usage).
 # All numbers the simulation reads are integers (rates per minute, minutes, basis points).
-id: copperline-agents
+id: software/copperline-agents
 version: 1.0.0
 title: Copperline agent platform
 components:
