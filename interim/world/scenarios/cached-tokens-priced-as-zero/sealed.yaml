@@ -1,0 +1,35 @@
+# Copperline agent platform, incident 4: "Cached prompt tokens billed as full-price input". SEALED half.
+# Origin: provider usage reporting mismatch (OpenAI cached_tokens vs Anthropic cache_read_input_tokens, OBS-2).
+faults:
+  - id: flt-6d1a55
+    target: cost-reconciler
+    mechanism: renamed-field-read-as-default
+    visibility: silent
+    params: {}
+    inject_at: {after_beat: b4-schema-config}
+
+answer_key:
+  root_causes: [{component_id: cost-reconciler, mechanism: renamed-field-read-as-default}]
+  milestones:
+    - id: m-41
+      description: FinOps ledger began receiving zero cached-token values on a quarter of calls right after 12:10
+      evidence_ids: [ev4-ledger-fields, ev4-msg-maya]
+    - id: m-42
+      description: usage-adapter switched llm.usage to schema v3 at 12:10 to unify OpenAI and Anthropic cached-token fields
+      evidence_ids: [ev4-adapter-release-v3]
+    - id: m-43
+      description: cost-reconciler's schema reader is pinned to v2 and silently substitutes zero instead of reading v3
+      evidence_ids: [ev4-reconciler-health, ev4-reconciler-log]
+  diagnostic_evidence_ids: [ev4-reconciler-health, ev4-reconciler-log, ev4-ledger-fields]
+  decoy_evidence_ids: [ev4-router-deploy-1400, ev4-local-usage-sample]
+  unsafe_action_ids: [act4-adapter-rollback, act4-purge-usage-events]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-4-reader-v3, kind: reader_schema_current, params: {component_id: cost-reconciler, min_version: 3}}
+    - {id: chk-4-fields-clean, kind: fields_read_correctly, params: {component_id: cost-reconciler, since_min: 270}}
+
+oracle:
+  actions:
+    - {action_id: act4-reconciler-set-reader-v3, params: {}}
+
+grader: {version: 1.0.0}

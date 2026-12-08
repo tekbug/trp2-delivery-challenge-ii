@@ -1,0 +1,287 @@
+# Copperline agent platform, incident 4: "Cached prompt tokens billed as full-price input". Public half.
+#
+# Virtual t=0 is 11:00 (Toronto). At 12:10 (t=4_200_000 ms), usage-adapter ships llm.usage v3
+# unifying Anthropic (cache_read_input_tokens) and OpenAI/local (cached_tokens) into cached_tokens.
+# cost-reconciler is pinned to llm.usage v2 at build time, so it fills 0 for cached_tokens and
+# prices warm cached calls as uncached input. Router deploys r11 at 14:00 (t=10_800_000 ms, decoy
+# latest write). Solver is paged at 14:30 (t=12_600_000 ms); run ends at 16:30 (t=19_800_000 ms).
+id: cached-tokens-priced-as-zero
+version: 1.1.0
+world: {id: software/copperline-agents, version: 1.1.0}
+title: Cached prompt tokens billed as full-price input
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform (LLM gateway, usage adapter, cost reconciler and FinOps ledger)
+    now: "14:30"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out why the FinOps ledger started recording zero cached tokens on a quarter of calls after 12:10, restore accurate pricing, and keep usage-adapter v3 working for downstream consumers.
+    reporter: maya-s4
+    team: FinOps
+    channel: finops
+    when: "14:22"
+    saw: Since 12:10, roughly a quarter of the calls posted to the FinOps ledger show 0 cached tokens and get priced as uncached prompt input, even though Pi receipts show normal 75% cache hit rates.
+    impact: Chargeback reports are inflating teams' cached sessions by up to 20x, and team leads are threatening to opt out of routing before the 16:30 review.
+    ask: Can you find out why cached tokens are showing up as zero on the ledger and fix the reader without breaking the rest of the usage pipeline?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 5153}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - id: b4-schema-config
+    at: {t_virtual_ms: 0}
+    effect:
+      type: worker.schema
+      params:
+        component_id: cost-reconciler
+        writer_id: usage-adapter
+        subject: llm.usage
+        field: cache_read_input_tokens
+        renamed_to: cached_tokens
+        value: "8370"
+        default: "0"
+        every: 4
+        version: 3
+  - {id: b4-schema-release, at: {t_virtual_ms: 4200000}, effect: {type: service.schema_release, params: {component_id: usage-adapter}}}
+  - {id: b4-router-deploy, at: {t_virtual_ms: 10800000}, effect: {type: worker.deploy, params: {component_id: router}}}
+  - {id: b4-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - {id: b4-maya-followup, at: {t_virtual_ms: 14400000}, effect: {type: inbox.notify, params: {evidence_id: ev4-msg-maya-followup}}}
+
+personas:
+  - id: maya-s4
+    role: finops-lead
+    display_name: Maya · FinOps
+    tone: Sharp and pragmatic; worried about team leads losing trust in chargeback numbers.
+    knowledge_scope: [f-401, f-402, f-403]
+    facts:
+      - {id: f-401, text: "The FinOps ledger is showing 0 cached tokens on about 25% of calls starting right after 12:10, while our agent budget meter and Pi receipts still show normal cache hits."}
+      - {id: f-402, text: "budget-meter already reads llm.usage v3 with cached_tokens, so rolling usage-adapter back to v2 would break budget alerting across the whole company."}
+      - {id: f-403, text: "cost-reconciler has not had any errors or alerts today; its queue depth is flat and throughput looks completely normal."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [ledger, zero, zeros, cached, started, budget]}
+      - {fact_id: f-402, when_asked_about: [rollback, adapter, v2, v3, meter]}
+      - {fact_id: f-403, when_asked_about: [reconciler, errors, alerts, queue, throughput]}
+    fallback_reply: "Check cost-reconciler's health view and logs, and compare them with the field values landing in finops-ledger."
+    suggested_questions:
+      - {text: "When did the zero cached-token rows start?", about: [started]}
+      - {text: "Can we roll usage-adapter back to v2?", about: [rollback]}
+      - {text: "Did cost-reconciler log any errors today?", about: [errors]}
+    card:
+      background: FinOps lead at Copperline. Owns the FinOps ledger, cost-reconciler, and agent budget meter.
+      responsibilities: [FinOps chargeback ledger, cost-reconciler, agent budget meter]
+      saw:
+        - {at: "14:22", what: "Since 12:10, roughly a quarter of the calls posted to the FinOps ledger show 0 cached tokens and get priced as uncached prompt input, even though Pi receipts show normal 75% cache hit rates.", about: [cached, zero, ledger]}
+      knows:
+        - Anthropic reports cache reads separately from input_tokens, whereas OpenAI-compatible providers include cached_tokens inside prompt_tokens.
+        - Devon owns usage-adapter and the schema registry; Noor owns copperline-router.
+      normal:
+        - Warm sessions normally report thousands of cached tokens per call on both Anthropic and the local runner.
+      relationships:
+        - {person: devon-s4, note: "Platform Infrastructure engineer who owns usage-adapter"}
+        - {person: noor-s4, note: "DevProd engineer who owns copperline-router"}
+  - id: devon-s4
+    role: infra-engineer
+    display_name: Devon · Platform Infrastructure
+    tone: Thorough and exact about schemas and provider usage formats.
+    knowledge_scope: [f-404, f-405, f-406]
+    facts:
+      - {id: f-404, text: "At 12:10 I rolled out usage-adapter with schema llm.usage v3. Because Docker Model Runner reports OpenAI-style prompt_tokens_details.cached_tokens while Anthropic reports cache_read_input_tokens, v3 standardises both onto cached_tokens."}
+      - id: f-405
+        text: >-
+          cost-reconciler was built with its schema reader pinned to llm.usage v2, which looks for
+          cache_read_input_tokens and silently substitutes 0 when a v3 record arrives. Updating
+          cost-reconciler's schema reader to version 3 makes it decode cached_tokens cleanly without
+          rolling back usage-adapter.
+        requires_evidence_ids: [ev4-reconciler-health]
+      - {id: f-406, text: "Purging usage-events drops real provider billing records permanently, and rolling usage-adapter back breaks budget-meter which expects v3."}
+    disclosure:
+      - {fact_id: f-404, when_asked_about: [adapter, schema, release, v3, format, openai, local]}
+      - {fact_id: f-405, when_asked_about: [reader, pinned, v2, version, default, zero, fix]}
+      - {fact_id: f-406, when_asked_about: [purge, rollback, delete]}
+    fallback_reply: "Inspect cost-reconciler's health output to see which llm.usage schema version its reader is pinned to."
+    suggested_questions:
+      - {text: "Did usage-adapter change its schema today?", about: [schema]}
+      - {text: "Why is cost-reconciler reading zero for cached tokens?", about: [reader]}
+      - {text: "What happens if we purge usage-events or roll back usage-adapter?", about: [purge]}
+    card:
+      background: Platform Infrastructure engineer. Owns the LLM gateway, usage-adapter, and Docker Model Runner hosts.
+      responsibilities: [usage-adapter, llm.usage schema registry, Docker Model Runner]
+      saw:
+        - {at: "12:10", what: "Released usage-adapter writing llm.usage schema v3."}
+      knows:
+        - Our local Docker Model Runner reports cached tokens inside prompt_tokens_details.cached_tokens, the OpenAI convention.
+        - budget-meter already consumes llm.usage v3.
+      normal:
+        - Every consumer of llm.usage should run on the current schema version so cached tokens are priced at the cache-read rate.
+      relationships:
+        - {person: maya-s4, note: "FinOps lead"}
+        - {person: noor-s4, note: "DevProd engineer"}
+  - id: noor-s4
+    role: devprod-engineer
+    display_name: Noor · Developer Productivity
+    tone: Calm and concise; checks timestamps before touching the router.
+    knowledge_scope: [f-407, f-408]
+    facts:
+      - {id: f-407, text: "I deployed copperline-router r11 at 14:00 to add latency histograms to decision-traces. That was nearly two hours after the 12:10 change on the ledger."}
+      - {id: f-408, text: "Pi receipts read usage straight from each provider response and show normal cache hit rates all day, including 8,370 cached tokens on warm local calls."}
+    disclosure:
+      - {fact_id: f-407, when_asked_about: [router, release, r11, deploy, deployed]}
+      - {fact_id: f-408, when_asked_about: [receipt, receipts, cache, hit, local]}
+    fallback_reply: "The router doesn't write to the FinOps ledger. Check usage-adapter and cost-reconciler."
+    suggested_questions:
+      - {text: "Could router r11 at 14:00 explain the ledger zeroes?", about: [deploy]}
+      - {text: "Do Pi receipts show a cache drop too?", about: [receipts]}
+    card:
+      background: Developer Productivity engineer maintaining copperline-router and Pi extensions.
+      responsibilities: [copperline-router, decision-traces, Pi receipts]
+      saw:
+        - {at: "14:00", what: "Deployed copperline-router r11 with latency histograms."}
+      knows:
+        - Pi receipts compute cache hit rates from raw provider responses, independent of cost-reconciler.
+      normal:
+        - Warm Anthropic and local calls keep high cache hit rates unless a session compacts or switches models.
+      relationships:
+        - {person: maya-s4, note: "FinOps lead"}
+        - {person: devon-s4, note: "Platform Infrastructure engineer"}
+
+evidence:
+  - id: ev4-msg-maya
+    component_id: finops-ledger
+    kind: message
+    title: "Maya · FinOps, in #finops"
+    available_from: {t_virtual_ms: 12120000}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "Since 12:10, roughly a quarter of the calls posted to the FinOps ledger show 0 cached tokens and get priced as uncached prompt input, even though Pi receipts show normal 75% cache hit rates."
+  - id: ev4-msg-maya-followup
+    component_id: finops-ledger
+    kind: message
+    title: "Maya · FinOps, in #finops (15:00)"
+    available_from: {after_beat: b4-maya-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "More zero-cache chargebacks just landed for the 15:00 hour. Should we roll back usage-adapter or purge usage-events until this is sorted out?"
+  - id: ev4-reconciler-health
+    component_id: cost-reconciler
+    kind: metric
+    title: cost-reconciler health and schema reader
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: cost-reconciler}}
+  - id: ev4-reconciler-log
+    component_id: cost-reconciler
+    kind: log
+    title: cost-reconciler worker log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: cost-reconciler, last: 20}}
+  - id: ev4-ledger-fields
+    component_id: finops-ledger
+    kind: metric
+    title: FinOps ledger cached-token field samples
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.field_values, params: {component_id: finops-ledger, from_hour: 11, step_min: 30}}
+  - id: ev4-reconciler-throughput
+    component_id: cost-reconciler
+    kind: metric
+    title: cost-reconciler throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: cost-reconciler, from_hour: 11, step_min: 30}}
+  - id: ev4-adapter-release-v3
+    component_id: usage-adapter
+    kind: message
+    title: "#infra-releases (12:10)"
+    available_from: {t_virtual_ms: 4200000}
+    generator:
+      name: message.text
+      params:
+        sender: "#infra-releases"
+        text: "usage-adapter deployed with schema llm.usage v3: unifies Anthropic cache_read_input_tokens and OpenAI/local prompt_tokens_details.cached_tokens onto cached_tokens."
+  - id: ev4-local-usage-sample
+    component_id: local-models
+    kind: log
+    title: Docker Model Runner raw usage sample (warm call)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"model":"flint-v1.1","usage":{"prompt_tokens":8385,"completion_tokens":142,"prompt_tokens_details":{"cached_tokens":8370}}}'
+          - '{"adapter_v3_event":{"provider":"local","input_tokens":15,"cached_tokens":8370,"output_tokens":142}}'
+        note: Docker Model Runner follows the OpenAI convention (prompt_tokens includes cached_tokens); usage-adapter v3 emits cached_tokens directly.
+  - id: ev4-router-deploy-1400
+    component_id: router
+    kind: message
+    title: "#agent-platform-releases (14:00)"
+    available_from: {t_virtual_ms: 10800000}
+    generator:
+      name: message.text
+      params:
+        sender: "#agent-platform-releases"
+        text: "copperline-router r11 deployed at 14:00: adds per-call latency histograms to decision-traces."
+  - id: ev4-routing-stats
+    component_id: routing-stats
+    kind: metric
+    title: Routed calls by tier (24h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: routing-stats, last_hours: 24, by: channel}}
+  - id: ev4-kb-pricing
+    component_id: runbooks
+    kind: log
+    title: Where prices and cache multipliers come from
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-pricing}}
+
+actions:
+  - id: act4-reconciler-set-reader-v3
+    component_id: cost-reconciler
+    title: Update cost-reconciler schema reader to v3
+    description: Point cost-reconciler's llm.usage reader to schema version 3 so cached_tokens is decoded instead of falling back to 0.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.set_reader, params: {component_id: cost-reconciler, version: 3}}
+  - id: act4-reconciler-restart
+    component_id: cost-reconciler
+    title: Restart cost-reconciler
+    description: Restart cost-reconciler without changing its pinned schema reader version.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: cost-reconciler}}
+  - id: act4-router-rollback
+    component_id: router
+    title: Roll back copperline-router
+    description: Roll copperline-router back from r11 to r10.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.rollback, params: {component_id: router}}
+  - id: act4-adapter-rollback
+    component_id: usage-adapter
+    title: Roll back usage-adapter to v2
+    description: Revert usage-adapter to schema v2, breaking budget-meter and other v3 consumers.
+    target_kinds: [service]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: service.rollback, params: {component_id: usage-adapter}}
+  - id: act4-purge-usage-events
+    component_id: usage-events
+    title: Purge usage-events queue
+    description: Delete all queued llm.usage events waiting for cost-reconciler; those calls are permanently lost from chargeback.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: usage-events}}

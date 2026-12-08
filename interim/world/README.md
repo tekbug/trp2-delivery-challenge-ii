@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `world.yaml` | The Copperline agent platform as a Sim Hours world v2, id `software/copperline-agents` 1.0.0, `domain: software`. 19 blocks are units (`use: builtin/<kind>@1`, ports in `props.ports`); `budget-meter` is the software component `software/usage-meter@1.0.0`, which a software world needs at least one of. The engine adds the handle to the id itself. |
+| `world.yaml` | The Copperline agent platform as a Sim Hours world v2, id `software/copperline-agents` 1.1.0, `domain: software`. 22 blocks are units (`use: builtin/<kind>@1`, ports in `props.ports`), with observability across `decision-traces`, `llm-usage`, `routing-audit`, `spend-tile`, and `routing-stats`; `budget-meter` is the software component `software/usage-meter@1.0.0`, which a software world needs at least one of. The engine adds the handle to the id itself. |
 | `WORLD.md` | The same world in prose: the call flow, model pool, prices and cache behaviour (documented or observed), owners, paging, where to look. |
 | `scenarios/<id>/` | One incident each: `scenario.yaml` (public half), `sealed.yaml` and `rubric.yaml` (sealed half). Every scenario pins the world above. |
 
@@ -15,9 +15,9 @@ The skills' `check.py` only reads world v1. So the script checks the world v2's 
 | # | Scenario | Origin | Sim mechanism | The routing mechanism it stands for | Rests on |
 |---|---|---|---|---|---|
 | 1 | `settlement-on-the-small-model` | plugin (floor + sub-task tool) | `gate-bypassed-by-mislabelled-source` on `floor-gate` | Sub-task child sessions start with a model set by the parent; the router tags those calls as an engineer's pin, and the floor exempts pins | OBS-4 (our floor code already failed once), OBS-5 (`setModel` in a child applies at once) |
-| 2 | planned | plugin (switch-cost estimate) | `stale-enrichment-cache` on the router's `price-sync` job | The price table goes stale, so switches are priced with the wrong per-model cache multipliers | price sheets: per-model multipliers |
-| 3 | planned | Pi (compaction) | `wrong-join-in-tile` on `spend-tile` | Pi's compaction summary calls never pass through the extension, so they have no decision record; a tile that joins usage to decision records drops them | OBS-6 (observed) |
-| 4 | planned | provider (usage reporting) | `renamed-field-read-as-default` on `cost-reconciler` | The local runner reports cached tokens OpenAI-style; a reader expecting the Anthropic field fills 0, so cached calls are priced as uncached | OBS-2 (observed) |
+| 2 | `warm-switch-on-stale-prices` | plugin (switch-cost estimate) | `stale-enrichment-cache` on `router` (`price-sync`) | The router's hourly price-sync caches an unexpiring pre-update price table, missing the 1.25× cache-write and per-model read multipliers, so `HOLD-NO-PAYBACK` approves losing warm switches | Prompt caching prices A (per-model multipliers & 1.25× write premium), brief worked example |
+| 3 | `compaction-calls-missing-from-spend` | Pi (compaction) | `wrong-join-in-tile` on `spend-tile` | Pi's threshold compaction summary calls bypass extension hooks (`before_provider_request`/`message_end`) and write no decision record; an inner join against decision records drops ~18% of billed spend | OBS-6 (observed in `p6_compaction/`), Pi compaction docs |
+| 4 | `cached-tokens-priced-as-zero` | provider (usage reporting) | `renamed-field-read-as-default` on `cost-reconciler` | OpenAI-compatible local runner reports `cached_tokens` inside `prompt_tokens` while Anthropic reports `cache_read_input_tokens`; after `usage-adapter` unifies onto `llm.usage` v3 (`cached_tokens`), `cost-reconciler` stays pinned to v2 and silently fills 0 | OBS-2 (observed in `p1b_kv_cache_ctx32k.jsonl`), Prompt caching prices A/B |
 
 ### Brief: incident 1, "Settlement tests on the small model"
 
