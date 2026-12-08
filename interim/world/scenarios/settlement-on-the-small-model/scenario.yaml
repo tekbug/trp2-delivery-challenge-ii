@@ -63,7 +63,7 @@ personas:
       - {id: f-103, text: "The main thread stayed on Opus. The Haiku calls on the receipt are the sub-task parts."}
     disclosure:
       - {fact_id: f-101, when_asked_about: [task, rounding, split, subtasks]}
-      - {fact_id: f-102, when_asked_about: [pin, pinned, pinning, /model]}
+      - {fact_id: f-102, when_asked_about: [pin, pinned, pinning, model]}
       - {fact_id: f-103, when_asked_about: [opus, haiku, thread, parts]}
     fallback_reply: "I only see what Pi and the receipt show me. Ask Noor about the router itself."
     suggested_questions:
