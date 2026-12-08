@@ -28,6 +28,24 @@ export default function probe(pi: ExtensionAPI) {
 			log({ ev: "setModel_called", target, ok, ctxModelAfter: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null });
 		}
 	});
+	// Shape of each outgoing request (no content): which model, and per message its role, size, and
+	// whether past reasoning is replayed. Shows what a switch or a compaction removes from the prefix.
+	pi.on("before_provider_request", (event) => {
+		const p = (event as any).payload ?? {};
+		const msgs: any[] = Array.isArray(p.messages) ? p.messages : [];
+		const len = (c: unknown) => (typeof c === "string" ? c.length : JSON.stringify(c ?? "").length);
+		log({
+			ev: "request",
+			model: p.model,
+			messages: msgs.map((m) => ({
+				role: m.role,
+				chars: len(m.content),
+				reasoning_chars: len(m.reasoning_content ?? m.reasoning ?? "") - (m.reasoning_content || m.reasoning ? 0 : 2),
+				tool_calls: Array.isArray(m.tool_calls) ? m.tool_calls.length : 0,
+			})),
+		});
+		return undefined;
+	});
 	pi.on("model_select", (event) => log({ ev: "model_select", to: `${event.model.provider}/${event.model.id}`, source: event.source }));
 	pi.on("message_end", (event) => {
 		const m = event.message as any;

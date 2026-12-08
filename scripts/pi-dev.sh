@@ -23,11 +23,11 @@ ext=()
 [ -z "${PI_NO_ROUTER:-}" ] && ext+=(--extension /router/src/index.ts)
 [ -n "${PI_PROBE_EXT:-}" ] && ext+=(--extension "/repo/$PI_PROBE_EXT")
 
-exec docker run --rm "${args[@]}" \
+exec docker run --rm ${args[@]+"${args[@]}"} \
 	-e ROUTER_TRACE_DIR=/traces \
 	-v "$ROOT/router:/router:ro" \
 	-v "$ROOT:/repo:ro" \
 	-v "$ROOT/.pi-home:/pi-agent" \
 	-v "$ROOT/sandbox:/workspace" \
 	-v "$TRACE_DIR:/traces" \
-	"$IMAGE" "${ext[@]}" "$@"
+	"$IMAGE" ${ext[@]+"${ext[@]}"} "$@"

@@ -1,0 +1,6 @@
+Copperline router receipt  (policy 0.1.0, engine rules, session 01a25763-2717-7537-8bba-a3b657c934be)
+  local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m: 1 calls, $0.0000, 819 cached / 28 uncached input, 138 output
+  localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m: 1 calls, $0.0000, 847 cached / 183 uncached input, 282 output
+  total: 2 calls, $0.0000, 1 switches
+  cache hit rate: 88.8% of prompt tokens read from cache
+  ESTIMATE, staying on local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs (configuration A's model): $0.0000 (same tokens re-priced; a pinned run would differ)

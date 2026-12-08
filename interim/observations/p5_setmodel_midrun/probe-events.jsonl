@@ -1,0 +1,9 @@
+{"ts":"2026-12-08T20:40:45.949Z","ev":"request","model":"hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","messages":[{"role":"system","chars":1800,"reasoning_chars":-2,"tool_calls":0},{"role":"user","chars":102,"reasoning_chars":-2,"tool_calls":0}]}
+{"ts":"2026-12-08T20:40:47.063Z","ev":"assistant_message","served_by":"local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","stop":"toolUse","usage":{"input":28,"output":138,"cacheRead":819,"cacheWrite":0,"reasoning":0,"totalTokens":985,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}}}
+{"ts":"2026-12-08T20:40:47.079Z","ev":"tool_result","tool":"bash","model":"local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m"}
+{"ts":"2026-12-08T20:40:47.080Z","ev":"model_select","to":"localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","source":"set"}
+{"ts":"2026-12-08T20:40:47.080Z","ev":"setModel_called","target":"localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","ok":true,"ctxModelAfter":"localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m"}
+{"ts":"2026-12-08T20:40:47.081Z","ev":"turn_end","turn":0}
+{"ts":"2026-12-08T20:40:47.083Z","ev":"request","model":"hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","messages":[{"role":"system","chars":1800,"reasoning_chars":-2,"tool_calls":0},{"role":"user","chars":102,"reasoning_chars":-2,"tool_calls":0},{"role":"assistant","chars":2,"reasoning_chars":-2,"tool_calls":1},{"role":"tool","chars":141,"reasoning_chars":-2,"tool_calls":0}]}
+{"ts":"2026-12-08T20:40:48.808Z","ev":"assistant_message","served_by":"localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m","stop":"stop","usage":{"input":183,"output":282,"cacheRead":847,"cacheWrite":0,"reasoning":0,"totalTokens":1312,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0,"totalFromProvider":false}}}
+{"ts":"2026-12-08T20:40:48.808Z","ev":"turn_end","turn":1}

@@ -57,12 +57,55 @@ Fixed with placeholder tokens, and a regression test now covers nested, top-leve
 
 **Why it matters for the interim.** It is the plugin-side mechanism for an incident where a floor silently doesn't apply. It is also evidence for PREDICTIONS: the floor code has already failed once, in the simplest possible way, before any real run. That raises our estimate that a related floor gap shows up in the week's runs (e.g. paths the plugin never sees because the agent edits them through `bash`, not `edit`/`write`).
 
+## OBS-5: `pi.setModel()` mid-run applies at the next LLM call, and the new model doesn't get the old one's reasoning
+
+**Date:** 2026-12-08 · **Records:** `p5_setmodel_midrun/` (switch), `p6_compaction/` (control, no switch) · **Probe:** `probes/run_pi_probes.sh`, `probes/probe-ext.ts`
+
+**Setup.** The probe extension calls `pi.setModel(localb/…)` inside the first `tool_result` handler. `local/…` and `localb/…` are the **same weights** (qwen3-0.6b) under two provider names, so any change in what is sent comes from Pi, not from the model. `before_provider_request` logs the shape of every request.
+
+**Result.**
+
+- `model_select` fires at once (`source: "set"`). The **very next LLM call**, in the same run with no new user prompt, is served by `localb/…`. So the router can switch in the middle of a task; it doesn't have to wait for the next prompt. This answers brief requirement 9.
+- The history Pi sends changes at the switch. The first model's turn (138 output tokens, mostly thinking) is sent to the second model as 2 characters of text plus one tool call, with **no reasoning**. In the control (p6, no switch), the same position in the history is sent with its 1,643 characters of reasoning. Pi drops the other model's thinking even when "the other model" is the same weights under a new name.
+- What gets cached: after the switch, the cached prefix stops at the end of the first call's prompt (847 tokens: 819 + 28 from call 1). Everything the first model generated is prefilled again, without the reasoning. In the control, the continuation call cached 1,271 tokens, which runs past the previous prompt into the previous output.
+
+| Call 2 of the run | How the earlier assistant turn is sent | Cached | Uncached |
+|---|---|---|---|
+| p5, switched local → localb | text only + 1 tool call, no reasoning | 847 | 183 |
+| p6 control, no switch | text + 1,643 chars of reasoning + 3 tool calls | 1,271 | 2,263 |
+
+**Why it matters.**
+
+- *Quality, not only cost.* A switch in the middle of a tool sequence hands the new model tool calls **without the reasoning that produced them**. This is the mechanism behind `HOLD-MID-TOOL-SEQUENCE`, and now we have a record of it rather than a quote from the brief.
+- *Plugin bug found by this probe.* The router's receipt said **"0 switches"** while two models served the run, because it only counted switches it had decided itself. Switches are now counted in `message_end` from the model that actually served the call, and the record carries `switch: {from, to, by: "router" | "external"}`. The re-run's receipt says "1 switches" (`by: "external"`). This is incident material: a receipt that undercounts switches made by something else (the user's `/model`, another extension).
+
+## OBS-6: Pi's compaction is an LLM call no extension hook sees, and it cools the cache down to the system prompt
+
+**Date:** 2026-12-08 · **Records:** `p6_compaction/`
+
+**Setup.** `.pi-home/settings.json` with `compaction.reserveTokens: 30000` (so the threshold is about 2.8k tokens on a 32,768 window) and `keepRecentTokens: 300`. Three prompts in one print-mode run. (Calling `ctx.compact()` from `turn_end` instead races print mode's next prompt: Pi cancels the compaction and exits 1.)
+
+**Result.**
+
+- Compaction fired after the first prompt (`reason: "threshold"`, `tokensBefore: 3,788`). It ran between `turn_end` at 20:37:41.822 and `session_compact` at 20:37:44.590: **2.8 s of model time**.
+- That summary call produced **no `before_provider_request` and no `message_end`**. Neither the router nor the probe extension saw it, so the receipt leaves it out: its tokens, its latency, and on a paid model its cost. We haven't yet checked whether the session file's compaction entry records the call's usage.
+- The next request was: system prompt, a 627-character summary sent as a user message, the kept recent assistant turn (with its reasoning; there was no switch), then the new prompt. Only **819 tokens were cached**, which is the system prompt. The summary breaks the prefix right after it. The call after that was warm again (992 cached, which is all of the previous prompt).
+
+**Why it matters.**
+
+- It confirms the router's rule "compacted since the last call → treat the cache as cold".
+- *Receipt gap.* Compaction calls must be added to the receipt separately and labelled as estimates (input ≈ `tokensBefore`, output ≈ summary length) unless Pi exposes their usage somewhere. Otherwise a compaction-heavy session looks cheaper than it was. This is also incident material.
+
+## Smaller observations from the same runs
+
+- **The system prompt is shared across sessions.** The first call of every new Pi session already found 819–846 tokens cached: Pi's system prompt and tool definitions, left by an earlier session on the same server. A "cold" local session isn't fully cold. This is consistent with OBS-3.
+- **At a new user prompt, the previous answer is prefilled again on this model.** With no switch and no compaction, call 4 of p6 cached exactly call 3's prompt (992) but none of call 3's output, although Pi sent that output with its reasoning (854 chars). The likely cause is the Qwen3 chat template, which removes reasoning from assistant turns before the latest user message. That is a model template effect, not Pi. Re-check on Flint, whose template may differ.
+
 ---
 
 ## Still to observe (local phase)
 
-- OBS-5: does `pi.setModel()` called mid-run take effect at the **next LLM call** or only at the next prompt? (brief requirement 9) `probes/probe-ext.ts`, `PROBE_SETMODEL_AFTER_TOOL`.
-- OBS-6: what a compaction does to the next call: prefix rebuilt, cached tokens, prefill time. `PROBE_COMPACT_AT_TURN`.
+- OBS-6b: is the compaction call's usage recorded anywhere we can read (session file `compaction` entry, `session_compact` event fields)?
 - OBS-7: Flint's real latency profile (cold and warm prefill, decode, load time) and tool-call reliability in Pi.
 - OBS-8: switching between two local models: does Docker Model Runner unload one? What do load time and re-prefill cost?
 - OBS-9: eviction with more and longer concurrent sessions (extends OBS-3).
