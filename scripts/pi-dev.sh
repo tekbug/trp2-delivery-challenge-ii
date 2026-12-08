@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run Pi (pinned 1.8.0) in the dev container with the copperline-router extension loaded.
-# Pi has no permission prompts, so it only ever runs in here. Only variables from .env reach it.
+# Pi has no permission prompts, so it only ever runs in here. Of .env, only the provider variables
+# listed below reach it (.env also holds the Sim Hours token, which Pi must never see), and of the
+# repo only probes/ is mounted.
 #
 #   scripts/pi-dev.sh                         interactive Pi in sandbox/
 #   scripts/pi-dev.sh -p "list the files"     one-shot (print mode)
@@ -14,7 +16,15 @@ mkdir -p "$ROOT/.pi-home" "$ROOT/sandbox" "${TRACE_DIR:=$ROOT/.traces}"
 cp "$ROOT/docker/pi-dev/agent/models.json" "$ROOT/.pi-home/models.json"
 
 args=()
-[ -f "$ROOT/.env" ] && args+=(--env-file "$ROOT/.env")
+# Pass allowed keys by name (-e KEY): docker reads the value from this environment, so no value
+# appears on the command line, and nothing else from .env is exported.
+if [ -f "$ROOT/.env" ]; then
+	while IFS="=" read -r k v; do
+		case "$k" in ANTHROPIC_API_KEY|GEMINI_API_KEY|LOCAL_BASE_URL)
+			[ -n "$v" ] && export "$k=$v" && args+=(-e "$k") ;;
+		esac
+	done < "$ROOT/.env"
+fi
 [ -t 0 ] && [ -t 1 ] && args+=(-it)
 for v in ROUTER_ENGINE ROUTER_HORIZON_CALLS ROUTER_POLICY ROUTER_PRICES PROBE_SETMODEL_AFTER_TOOL PROBE_COMPACT_AT_TURN; do
 	[ -n "${!v:-}" ] && args+=(-e "$v=${!v}")
@@ -26,7 +36,7 @@ ext=()
 exec docker run --rm ${args[@]+"${args[@]}"} \
 	-e ROUTER_TRACE_DIR=/traces \
 	-v "$ROOT/router:/router:ro" \
-	-v "$ROOT:/repo:ro" \
+	-v "$ROOT/probes:/repo/probes:ro" \
 	-v "$ROOT/.pi-home:/pi-agent" \
 	-v "$ROOT/sandbox:/workspace" \
 	-v "$TRACE_DIR:/traces" \
