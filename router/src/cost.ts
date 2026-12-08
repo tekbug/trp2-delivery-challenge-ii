@@ -1,0 +1,72 @@
+// Switch-cost model. Prices every candidate call before it happens, in dollars and, where the
+// latency profile is known, in seconds. See planning/ARCHITECTURE.md §4.5 for the formulas.
+
+import { readFileSync } from "node:fs";
+import type { SessionState } from "./state.ts";
+
+export interface PriceEntry {
+	usd: { input: number; output: number; cacheRead: number; cacheWrite: number };
+	cache: { kind: "explicit" | "implicit" | "kv-prefix"; ttl_s: number | null; note?: string };
+	latency?: { prefill_tps: number | null; decode_tps: number | null; load_s: number | null };
+	source: string;
+}
+export type PriceTable = Record<string, PriceEntry>;
+
+export function loadPrices(path: string): PriceTable {
+	return JSON.parse(readFileSync(path, "utf8")).models as PriceTable;
+}
+
+export interface CallEstimate {
+	model: string;
+	cache: "warm" | "cold";
+	usd: number;
+	s: number | null;
+	tokens: { cached: number; uncached: number; output: number };
+}
+
+/** Warm means: same physical model as the last call, within its cache lifetime, no compaction since. */
+export function isWarm(model: string, s: SessionState, nowMs: number, prices: PriceTable): boolean {
+	if (s.lastModel !== model || s.lastCallEnd === undefined || s.compactedSinceLastCall) return false;
+	const ttl = prices[model]?.cache.ttl_s;
+	return ttl == null || (nowMs - s.lastCallEnd) / 1000 <= ttl;
+}
+
+/**
+ * One call on `model`. P = cached-prefix tokens, n = new tokens, o = expected output tokens.
+ *   warm:               P·cacheRead + n·cacheWrite + o·output
+ *   cold, explicit:     (P+n)·cacheWrite + o·output        (the whole prefix is written again)
+ *   cold, implicit:     (P+n)·input + o·output
+ * Seconds (local models): prefill of the uncached tokens + decode, plus a load when cold.
+ */
+export function estimateCall(model: string, warm: boolean, P: number, n: number, o: number, prices: PriceTable, resident = true): CallEstimate {
+	const p = prices[model];
+	const M = 1_000_000;
+	const cached = warm ? P : 0;
+	const uncached = warm ? n : P + n;
+	let usd = 0;
+	if (p) {
+		if (warm) usd = (P * p.usd.cacheRead + n * p.usd.cacheWrite + o * p.usd.output) / M;
+		else if (p.cache.kind === "implicit") usd = ((P + n) * p.usd.input + o * p.usd.output) / M;
+		else usd = ((P + n) * p.usd.cacheWrite + o * p.usd.output) / M;
+	}
+	let s: number | null = null;
+	const lat = p?.latency;
+	if (lat?.prefill_tps && lat.decode_tps) {
+		s = uncached / lat.prefill_tps + o / lat.decode_tps + (!warm && !resident && lat.load_s ? lat.load_s : 0);
+	}
+	return { model, cache: warm ? "warm" : "cold", usd, s, tokens: { cached, uncached, output: o } };
+}
+
+/**
+ * Calls after this one before switching pays back: the switch premium now divided by the saving
+ * per later (warm) call. Compares dollars, or seconds when both sides cost nothing.
+ * 0 = the switch is cheaper right away; Infinity = it never pays back.
+ */
+export function breakEvenCalls(stayNow: CallEstimate, switchNow: CallEstimate, stayWarm: CallEstimate, switchWarm: CallEstimate): number {
+	const useSeconds = stayNow.usd === 0 && switchNow.usd === 0 && stayNow.s != null && switchNow.s != null;
+	const v = (e: CallEstimate) => (useSeconds ? (e.s ?? 0) : e.usd);
+	const premium = v(switchNow) - v(stayNow);
+	if (premium <= 0) return 0;
+	const saving = v(stayWarm) - v(switchWarm);
+	return saving <= 0 ? Number.POSITIVE_INFINITY : premium / saving;
+}

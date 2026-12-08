@@ -1,0 +1,23 @@
+{
+  "_comment": "Prices are facts, not policy. USD per million tokens. Each entry names its source and the date it was read. Local latency figures are measured on this machine (M4 Pro, 24 GB) by probes/; null means not measured yet.",
+  "models": {
+    "local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs": {
+      "usd": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "cache": { "kind": "kv-prefix", "ttl_s": null, "note": "llama.cpp prompt cache in Docker Model Runner; kept across interleaved sessions in probe P1" },
+      "latency": { "prefill_tps": null, "decode_tps": null, "load_s": null },
+      "source": "self-hosted; latency to be measured by probes/p1 once the model is pulled"
+    },
+    "local/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+      "usd": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "cache": { "kind": "kv-prefix", "ttl_s": null },
+      "latency": { "prefill_tps": 2063, "decode_tps": 300, "load_s": 2.0 },
+      "source": "probe model only; measured 2026-12-08 by probes/p1_kv_cache.mjs (interim/observations/p1b_kv_cache_ctx32k.jsonl)"
+    },
+    "localb/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+      "usd": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "cache": { "kind": "kv-prefix", "ttl_s": null },
+      "latency": { "prefill_tps": 2063, "decode_tps": 300, "load_s": 2.0 },
+      "source": "same weights as local/qwen3-0.6b under a second provider name (probes only)"
+    }
+  }
+}

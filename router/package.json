@@ -1,0 +1,13 @@
+{
+  "name": "copperline-router",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cache-aware model router for Pi: policy separate from decision engines, priced switches, JSONL decision records.",
+  "type": "module",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
+}
