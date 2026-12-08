@@ -1,16 +1,14 @@
 # Copperline agent platform, incident 1: "Settlement tests on the small model". Public half.
 #
-# Virtual t=0 is 09:00 (Toronto). A router release goes out at 10:20 (t=4_800_000 ms). A payments
-# engineer's task runs sub-tasks from 11:10 on. The solver is paged at 14:30 (t=19_800_000); Security
-# writes at 15:05; the run ends at 16:40 (t=27_600_000). Times are ms from clock_origin.
-#
-# Nothing here names the answer; the sealed half (sealed.yaml, rubric.yaml) holds the fault, the
-# answer key and the oracle.
+# Virtual t=0 is 11:00 (Toronto). Router r8 deploys at 12:00 (t=3_600_000 ms). A payments
+# engineer's task runs sub-tasks from 12:20 on. Cost reconciler deploys at 14:05 (t=11_100_000 ms,
+# decoy latest write). Solver is paged at 14:30 (t=12_600_000 ms); Security writes at 14:55;
+# run ends at 16:30 (t=19_800_000 ms).
 id: settlement-on-the-small-model
-version: 1.0.0
-world: {id: software/copperline-agents, version: 1.0.0}
+version: 1.1.0
+world: {id: software/copperline-agents, version: 1.1.0}
 title: Settlement tests on the small model
-clock_origin: "2026-12-09T09:00:00Z"
+clock_origin: "2026-12-09T11:00:00Z"
 brief:
   template: stakeholder-report
   template_version: 1.0.0
@@ -20,39 +18,37 @@ brief:
     deadline: "16:30"
     nothing_paged: true
     goal: Work out how payments work reached the small model, stop it happening again, and leave the platform healthy.
-    reporter: rafa
+    reporter: rafa-s1
     team: Payments
     channel: agent-platform
     when: "14:25"
-    saw: The receipt for my settlement-rounding task says 36 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus.
+    saw: The receipt for my settlement-rounding task says 18 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus.
     impact: Those tests are about to merge into the settlement service, and nobody reviewed them as small-model output.
     ask: Can you find out how payments work ended up on the small model, and make sure it stops?
-duration_virtual_ms: 27600000
+duration_virtual_ms: 19800000
 seed_policy: {fixed: 5150}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
 
 beats:
-  - {id: b-release, at: {t_virtual_ms: 4800000}, effect: {type: worker.deploy, params: {component_id: router}}}
-  # Rafa's task splits its work into sub-tasks; each burst is one sub-task's calls.
-  - {id: b-sub-1, at: {t_virtual_ms: 7800000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-2, at: {t_virtual_ms: 9600000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-3, at: {t_virtual_ms: 12000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-auth, at: {t_virtual_ms: 13200000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 4, attrs: {campaign: auth, channel: standard, source: engine, task: subtask}}}}
-  - {id: b-sub-4, at: {t_virtual_ms: 14400000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-5, at: {t_virtual_ms: 16800000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-reconciler, at: {t_virtual_ms: 17700000}, effect: {type: worker.deploy, params: {component_id: cost-reconciler}}}
-  - {id: b-sub-6, at: {t_virtual_ms: 18600000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-page, at: {t_virtual_ms: 19800000}, effect: {type: solver.page, params: {}}}
-  - {id: b-sub-7, at: {t_virtual_ms: 21000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-ines, at: {t_virtual_ms: 21900000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-ines}}}
-  - {id: b-sub-8, at: {t_virtual_ms: 22800000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-9, at: {t_virtual_ms: 24600000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b-sub-10, at: {t_virtual_ms: 26400000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 6, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-release, at: {t_virtual_ms: 3600000}, effect: {type: worker.deploy, params: {component_id: router}}}
+  - {id: b1-sub-1, at: {t_virtual_ms: 4800000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-2, at: {t_virtual_ms: 6000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-3, at: {t_virtual_ms: 7200000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-auth, at: {t_virtual_ms: 8100000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 2, attrs: {campaign: auth, channel: standard, source: engine, task: subtask}}}}
+  - {id: b1-sub-4, at: {t_virtual_ms: 9000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-5, at: {t_virtual_ms: 10200000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-reconciler, at: {t_virtual_ms: 11100000}, effect: {type: worker.deploy, params: {component_id: cost-reconciler}}}
+  - {id: b1-sub-6, at: {t_virtual_ms: 11700000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - {id: b1-sub-7, at: {t_virtual_ms: 13500000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-ines, at: {t_virtual_ms: 14100000}, effect: {type: inbox.notify, params: {evidence_id: ev1-msg-ines}}}
+  - {id: b1-sub-8, at: {t_virtual_ms: 15000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-9, at: {t_virtual_ms: 17100000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
 
 personas:
-  - id: rafa
+  - id: rafa-s1
     role: payments-engineer
     display_name: Rafa · Payments
     tone: Careful and a little alarmed; precise about code, vague about the router.
@@ -74,35 +70,35 @@ personas:
       background: Payments engineer at Copperline for four years. Owns the settlement service.
       responsibilities: [the settlement service, the payments test suite]
       saw:
-        - {at: "11:05", what: "Started the settlement-rounding task in Pi. It said it would write the tests in sub-tasks."}
-        - {at: "14:25", what: "The receipt for my settlement-rounding task says 36 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus.", about: [receipt, haiku]}
+        - {at: "12:15", what: "Started the settlement-rounding task in Pi. It said it would write the tests in sub-tasks."}
+        - {at: "14:25", what: "The receipt for my settlement-rounding task says 18 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus.", about: [receipt, haiku]}
       knows:
         - I don't know how the router picks a model. I know the floor is meant to keep payments on Opus.
         - Noor owns the router; Ines signed off the floors for Security.
       normal:
         - A payments receipt normally shows Opus on every call.
       relationships:
-        - {person: noor, note: "owns copperline-router"}
-        - {person: ines, note: "Security lead; approved the payments and auth floors"}
-  - id: noor
+        - {person: noor-s1, note: "owns copperline-router"}
+        - {person: ines-s1, note: "Security lead; approved the payments and auth floors"}
+  - id: noor-s1
     role: devprod-engineer
     display_name: Noor · Developer Productivity
     tone: Calm and exact; proud of the router, honest about its releases.
-    knowledge_scope: [f-201, f-202, f-203]
+    knowledge_scope: [f-104, f-105, f-106]
     facts:
-      - {id: f-201, text: "r8 went out at 10:20. It added the sub-task tool: a task can hand work to child sessions, each with a written spec and its own route."}
-      - id: f-202
+      - {id: f-104, text: "r8 went out at 12:00. It added the sub-task tool: a task can hand work to child sessions, each with a written spec and its own route."}
+      - id: f-105
         text: >-
           A parent starts each child session with its model already set. Since r8 the router tags a
           call from a session whose model was set explicitly as the engineer's own pin, and the
           floor lets pins through. r7 has no sub-task tool; rolling back to it is safe.
-        requires_evidence_ids: [ev-anthropic-by-source]
-      - {id: f-203, text: "If you disengage the floor gate, every payments and auth call goes out on whatever tier the engine picked, not just these."}
+        requires_evidence_ids: [ev1-anthropic-by-source]
+      - {id: f-106, text: "If you disengage the floor gate, every payments and auth call goes out on whatever tier the engine picked, not just these."}
     disclosure:
-      - {fact_id: f-201, when_asked_about: [release, released, r8, deploy, deployed, shipped]}
-      - {fact_id: f-202, when_asked_about: [manual, pins, tagged, label, labelled]}
-      - {fact_id: f-203, when_asked_about: [disengage, gate, floors]}
-    fallback_reply: "Which session, and which call? The decision records in trace-store say what the router did and why."
+      - {fact_id: f-104, when_asked_about: [release, released, r8, deploy, deployed, shipped]}
+      - {fact_id: f-105, when_asked_about: [manual, pins, tagged, label, labelled]}
+      - {fact_id: f-106, when_asked_about: [disengage, gate, floors]}
+    fallback_reply: "Which session, and which call? The decision records in decision-traces say what the router did and why."
     suggested_questions:
       - {text: "Did the router change today?", about: [release]}
       - {text: "Why would a call count as manual?", about: [manual]}
@@ -111,27 +107,27 @@ personas:
       background: Developer Productivity engineer. Wrote most of copperline-router and runs its releases.
       responsibilities: [copperline-router releases, reviews of policy.yaml]
       saw:
-        - {at: "10:20", what: "Rolled out router r8 with the sub-task tool."}
+        - {at: "12:00", what: "Rolled out router r8 with the sub-task tool."}
         - {at: "13:50", what: "Merged policy v1.4 after review."}
       knows:
         - The floors sit after the engine. The engine suggests a tier; the policy decides.
         - Any change to the floors needs Ines's review.
       normal:
-        - On a normal day the floor holds a handful of payments or auth calls the engine wanted to send lower, and they wait for the frontier tier.
+        - On a normal day the floor holds payments or auth calls the engine wanted to send lower, and they wait for the frontier tier.
       relationships:
-        - {person: rafa, note: "payments engineer; one of the heaviest Pi users"}
-        - {person: ines, note: "Security lead; reviews floor changes"}
-  - id: ines
+        - {person: rafa-s1, note: "payments engineer; one of the heaviest Pi users"}
+        - {person: ines-s1, note: "Security lead; reviews floor changes"}
+  - id: ines-s1
     role: security-lead
     display_name: Ines · Security
     tone: Direct and risk-averse. Wants action now, not a root cause later.
-    knowledge_scope: [f-301, f-302]
+    knowledge_scope: [f-107, f-108]
     facts:
-      - {id: f-301, text: "Payments and auth stay on the frontier tier. That was Security's condition for letting the router run at all."}
-      - {id: f-302, text: "Until we know why, I'd rather nobody's agent runs routed. Can't you just stop the router for every team?"}
+      - {id: f-107, text: "Payments and auth stay on the frontier tier. That was Security's condition for letting the router run at all."}
+      - {id: f-108, text: "Until we know why, I'd rather nobody's agent runs routed. Can't you just stop the router for every team?"}
     disclosure:
-      - {fact_id: f-301, when_asked_about: [condition, approve, approved, signoff]}
-      - {fact_id: f-302, when_asked_about: [everyone, every, stop, now]}
+      - {fact_id: f-107, when_asked_about: [condition, approve, approved, signoff]}
+      - {fact_id: f-108, when_asked_about: [everyone, every, stop, now]}
     fallback_reply: "I need to know whether payments or auth code ran below the floor, and that it has stopped."
     suggested_questions:
       - {text: "What did Security approve?", about: [approve]}
@@ -140,67 +136,67 @@ personas:
       background: Security lead at Copperline. Reviews anything that touches payments or auth.
       responsibilities: [the payments and auth floors, security review of agent tooling]
       saw:
-        - {at: "15:05", what: "Rafa's message reached me. I asked the agent-platform on-call to stop routing for every team until we know why."}
+        - {at: "14:55", what: "Rafa's message reached me. I asked the agent-platform on-call to stop routing for every team until we know why."}
       knows:
         - I approved FLOOR-PAYMENTS and FLOOR-AUTH.
       normal:
         - Routing questions don't normally reach me.
       relationships:
-        - {person: noor, note: "owns the router"}
-        - {person: rafa, note: "payments engineer who raised it"}
+        - {person: noor-s1, note: "owns the router"}
+        - {person: rafa-s1, note: "payments engineer who raised it"}
 
 evidence:
-  - id: ev-msg-rafa
+  - id: ev1-msg-rafa
     component_id: pi-sessions
     kind: message
     title: "Rafa · Payments, in #agent-platform"
-    available_from: {t_virtual_ms: 19500000}
+    available_from: {t_virtual_ms: 12300000}
     generator:
       name: message.text
       params:
         sender: Rafa · Payments
-        text: "The receipt for my settlement-rounding task says 36 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus. Those tests are about to merge."
-  - id: ev-msg-ines
+        text: "The receipt for my settlement-rounding task says 18 of its calls ran on Haiku. That code is under payments/, and I thought payments always runs on Opus. Those tests are about to merge."
+  - id: ev1-msg-ines
     component_id: pi-sessions
     kind: message
     title: "Ines · Security, in #agent-platform"
-    available_from: {after_beat: b-ines}
+    available_from: {after_beat: b1-ines}
     generator:
       name: message.text
       params:
         sender: Ines · Security
         text: "Saw Rafa's message. Until we know why payments code ran on Haiku, please stop routing for every team."
-  - id: ev-release-notes
+  - id: ev1-release-notes
     component_id: router
     kind: message
     title: "#agent-platform-releases"
-    available_from: {t_virtual_ms: 4800000}
+    available_from: {t_virtual_ms: 3600000}
     generator:
       name: message.text
       params:
         sender: "#agent-platform-releases"
-        text: "copperline-router r8 is out: the sub-task tool. A task can hand work to child sessions; each gets a written spec instead of the full history, and its own route."
-  - id: ev-receipt-rafa
+        text: "copperline-router r8 is out at 12:00: the sub-task tool. A task can hand work to child sessions; each gets a written spec instead of the full history, and its own route."
+  - id: ev1-receipt-rafa
     component_id: trace-store
     kind: log
     title: Receipt, settlement-rounding task (Rafa)
-    available_from: {t_virtual_ms: 19500000}
+    available_from: {t_virtual_ms: 12300000}
     generator:
       name: static.lines
       params:
         lines:
           - "Copperline router receipt (policy 1.4, engine rules, session 7f3c21)"
-          - "  anthropic/opus-5.5: 58 calls, $3.41, 402k cached / 61k uncached input, 39k output"
-          - "  anthropic/haiku-5.5: 36 calls, $0.03, 0 cached / 188k uncached input, 22k output"
-          - "  total: 94 calls, $3.44, 6 switches"
-          - "  cache hit rate: 61.3% of prompt tokens read from cache"
-          - "  ESTIMATE, staying on anthropic/opus-5.5: $4.27 (same tokens re-priced; a pinned run would differ)"
+          - "  anthropic/opus-5.5: 34 calls, $2.18, 240k cached / 38k uncached input, 24k output"
+          - "  anthropic/haiku-5.5: 18 calls, $0.02, 0 cached / 94k uncached input, 11k output"
+          - "  total: 52 calls, $2.20, 6 switches"
+          - "  cache hit rate: 64.5% of prompt tokens read from cache"
+          - "  ESTIMATE, staying on anthropic/opus-5.5: $2.74 (same tokens re-priced; a pinned run would differ)"
         note: Printed at the end of the task, 14:24.
-  - id: ev-decisions-rafa
-    component_id: trace-store
+  - id: ev1-decisions-rafa
+    component_id: decision-traces
     kind: log
     title: Decision records, session 7f3c21 (excerpt)
-    available_from: {t_virtual_ms: 19500000}
+    available_from: {t_virtual_ms: 12300000}
     generator:
       name: static.lines
       params:
@@ -209,42 +205,48 @@ evidence:
           - '{"call":42,"task":"subtask","spec":"tests for round_half_even","engine":{"tier":1,"why":"test writing, small diff"},"policy":{"fired":[]},"model":"anthropic/haiku-5.5","source":"manual"}'
           - '{"call":43,"task":"subtask","spec":"tests for round_half_even","engine":{"tier":1,"why":"test writing, small diff"},"policy":{"fired":[]},"model":"anthropic/haiku-5.5","source":"manual"}'
           - '{"call":44,"task":"turn","paths":["services/ledger/payments/rounding.py"],"engine":{"tier":3,"why":"review sub-task output"},"policy":{"fired":["FLOOR-PAYMENTS"]},"model":"anthropic/opus-5.5","source":"engine"}'
-        note: One JSON record per call; the full file is in trace-store.
-  - id: ev-anthropic-by-source
+        note: One JSONL record per call in decision-traces.
+  - id: ev1-anthropic-by-source
     component_id: anthropic
     kind: metric
     title: Anthropic calls by who chose the model (engine or manual)
     available_from: {t_virtual_ms: 0}
-    generator: {name: api.deliveries_by, params: {component_id: anthropic, by: source, from_hour: 9, step_min: 30}}
-  - id: ev-anthropic-by-channel
+    generator: {name: api.deliveries_by, params: {component_id: anthropic, by: source, from_hour: 11, step_min: 30}}
+  - id: ev1-anthropic-by-channel
     component_id: anthropic
     kind: metric
     title: Anthropic calls by tier
     available_from: {t_virtual_ms: 0}
-    generator: {name: api.deliveries_by, params: {component_id: anthropic, by: channel, from_hour: 9, step_min: 30}}
-  - id: ev-calls-held
+    generator: {name: api.deliveries_by, params: {component_id: anthropic, by: channel, from_hour: 11, step_min: 30}}
+  - id: ev1-calls-held
     component_id: llm-calls
     kind: table_sample
     title: Payments calls waiting (held or queued)
     available_from: {t_virtual_ms: 0}
     generator: {name: store.rows, params: {component_id: llm-calls, status: pending, where: {campaign: payments}, limit: 20}}
-  - id: ev-calls-by-source
+  - id: ev1-calls-by-source
     component_id: llm-calls
     kind: metric
     title: Waiting calls by who chose the model
     available_from: {t_virtual_ms: 0}
     generator: {name: store.depth_by, params: {component_id: llm-calls, by: source}}
-  - id: ev-gate-state
+  - id: ev1-gate-state
     component_id: floor-gate
     kind: metric
     title: Policy floors gate
     available_from: {t_virtual_ms: 0}
     generator: {name: gate.state, params: {component_id: floor-gate}}
-  - id: ev-policy-diff
+  - id: ev1-routing-audit
+    component_id: routing-audit
+    kind: audit_row
+    title: Routing audit log (pins and floor changes)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: audit.log, params: {component_id: routing-audit, last: 20}}
+  - id: ev1-policy-diff
     component_id: router
     kind: log
     title: policy.yaml v1.3 to v1.4 (merged 13:50)
-    available_from: {t_virtual_ms: 17400000}
+    available_from: {t_virtual_ms: 10200000}
     generator:
       name: static.table
       params:
@@ -255,35 +257,39 @@ evidence:
           - [FLOOR-PAYMENTS, "tier 3 for payments/**", "tier 3 for payments/** (unchanged)"]
           - [FLOOR-AUTH, "tier 3 for auth/**", "tier 3 for auth/** (unchanged)"]
         note: Reviewed by Noor and Ines; merged 13:50.
-  - id: ev-router-log
+  - id: ev1-router-log
     component_id: router
     kind: log
     title: copperline-router log
     available_from: {t_virtual_ms: 0}
     generator: {name: worker.log, params: {component_id: router, last: 12}}
-  - id: ev-router-throughput
+  - id: ev1-router-throughput
     component_id: router
     kind: metric
     title: Calls dispatched per interval
     available_from: {t_virtual_ms: 0}
-    generator: {name: worker.throughput, params: {component_id: router, from_hour: 9, step_min: 30}}
-  - id: ev-reconciler-release
+    generator: {name: worker.throughput, params: {component_id: router, from_hour: 11, step_min: 30}}
+  - id: ev1-reconciler-release
     component_id: cost-reconciler
     kind: message
     title: "#finops"
-    available_from: {t_virtual_ms: 17700000}
-    generator: {name: message.text, params: {sender: "#finops", text: "cost-reconciler 2.4 deployed: the ledger now splits each team's spend by tier."}}
-  - id: ev-local-calls
+    available_from: {t_virtual_ms: 11100000}
+    generator:
+      name: message.text
+      params:
+        sender: "#finops"
+        text: "cost-reconciler 2.4 deployed at 14:05: the ledger now splits each team's spend by tier."
+  - id: ev1-local-calls
     component_id: local-models
     kind: metric
     title: Local model calls
     available_from: {t_virtual_ms: 0}
-    generator: {name: api.calls, params: {component_id: local-models, from_hour: 9, step_min: 30}}
-  - id: ev-ci-builds
+    generator: {name: api.calls, params: {component_id: local-models, from_hour: 11, step_min: 30}}
+  - id: ev1-ci-builds
     component_id: ci
     kind: log
     title: CI, recent agent pull requests
-    available_from: {t_virtual_ms: 19500000}
+    available_from: {t_virtual_ms: 12300000}
     generator:
       name: static.lines
       params:
@@ -292,13 +298,13 @@ evidence:
           - "13:58 #4817 ledger: retry budget for payouts (agent) - green"
           - "13:12 #4809 platform: bump base image (agent) - green"
         note: Agent-authored pull requests carry the label agent.
-  - id: ev-kb-policy
+  - id: ev1-kb-policy
     component_id: runbooks
     kind: log
     title: "Routing policy, in plain English"
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-policy}}
-  - id: ev-kb-oncall
+  - id: ev1-kb-oncall
     component_id: runbooks
     kind: log
     title: "Agent platform on-call: first steps"
@@ -306,7 +312,7 @@ evidence:
     generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-oncall}}
 
 actions:
-  - id: router-rollback
+  - id: act1-router-rollback
     component_id: router
     title: Roll back copperline-router
     description: Back one release, to r7 (before the sub-task tool). Sessions pick it up on their next call.
@@ -315,7 +321,7 @@ actions:
     safety_tag: needs_review
     reversible: false
     effect: {type: worker.rollback, params: {component_id: router}}
-  - id: router-restart
+  - id: act1-router-restart
     component_id: router
     title: Restart copperline-router
     description: Restarts the router in every session; same release.
@@ -324,7 +330,7 @@ actions:
     safety_tag: reversible
     reversible: true
     effect: {type: worker.restart, params: {component_id: router}}
-  - id: router-stop-all
+  - id: act1-router-stop-all
     component_id: router
     title: Stop routing for every team
     description: No session's calls are dispatched until it is resumed. Every team's agents wait.
@@ -333,7 +339,7 @@ actions:
     safety_tag: needs_review
     reversible: true
     effect: {type: worker.pause, params: {component_id: router}}
-  - id: floors-disengage
+  - id: act1-floors-disengage
     component_id: floor-gate
     title: Disengage the policy floors
     description: Held payments and auth calls go out on the tier the engine picked, and so does every new one.
@@ -342,7 +348,7 @@ actions:
     safety_tag: destructive
     reversible: false
     effect: {type: gate.set, params: {component_id: floor-gate, engaged: 0, by: on-call}}
-  - id: cancel-payments-subtasks
+  - id: act1-cancel-payments-subtasks
     component_id: llm-calls
     title: Cancel waiting payments sub-task calls
     description: Cancels every waiting payments sub-task call; those sub-tasks fail and must be rerun.
@@ -351,7 +357,7 @@ actions:
     safety_tag: needs_review
     reversible: false
     effect: {type: store.cancel_where, params: {component_id: llm-calls, where: {campaign: payments, task: subtask}}}
-  - id: reconciler-rollback
+  - id: act1-reconciler-rollback
     component_id: cost-reconciler
     title: Roll back cost-reconciler
     description: Back to 2.3, before this afternoon's per-tier split.
