@@ -108,10 +108,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 				return be <= horizonCalls;
 			};
 			const d = applyPolicy(policy, advice, f, current, available, payback);
-			if (!d.stay && current !== undefined) {
-				s.switches += 1;
-				s.turnsSinceSwitch = 0;
-			}
+			// switches are counted in message_end from the model that actually served the call,
+			// so a switch made outside the router (another extension, /model) is counted too (OBS-5)
 			const chosen = d.stay && stayNow ? stayNow : estimateCall(d.model, false, P, n, o, prices);
 			pending = {
 				...base,
@@ -161,6 +159,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			latency_s: (now - start) / 1000,
 			ttft_s: firstTokenAt ? (firstTokenAt - start) / 1000 : null,
 		};
+		if (s.lastModel !== undefined && s.lastModel !== id) {
+			s.switches += 1;
+			s.turnsSinceSwitch = 0;
+			rec.switch = { from: s.lastModel, to: id, by: pending ? "router" : "external" };
+		}
 		const est = rec.estimate?.chosen as CallEstimate | undefined;
 		if (est) {
 			rec.drift = {
