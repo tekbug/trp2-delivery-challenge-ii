@@ -8,9 +8,14 @@
 #   scenarios/<id>/scenario.yaml, sealed.yaml, rubric.yaml
 # It holds the sealed halves, so it goes to dist/ (gitignored) and is uploaded only on Sim Hours.
 #
-# The world's id field is a plain slug (the engine's schema refuses "software/..." there): the
-# project puts the world in its software domain and adds the handle, so it is stored as
-# software/<handle>-<slug>. Engine check, 2026-12-09: "id: schema.string_pattern_mismatch".
+# The world is a world v2 in the software domain (engine check, 2026-12-09: a software project's
+# world needs "domain": "software", an id software/<slug>, and at least one software component;
+# units may sit beside it). The bundled checkers only read world v1, so this script:
+#   - checks the world v2's shape offline (scripts/simhours_world.py check), and
+#   - runs the scenario checker against a v1 view of the world's units, staged under dist/ and
+#     never packed (incident scenarios only name units).
+# The engine is the authority on the world v2 itself: run world_validate / scenario_check over the
+# swan MCP, or upload the zip on the Project card and click Check. Never save over MCP.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/.venv/bin/python"
@@ -21,10 +26,9 @@ STAGE="$OUT/stage"
 mode="${1:-pack}"
 
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-grep -Eq '^id: [a-z0-9][a-z0-9._-]{0,99}$' "$SRC/world.yaml" || { echo "world id must be a plain slug (no domain)"; exit 1; }
-
-echo "== world"
-"$PY" -I "$ROOT/simhours-world-author/scripts/check.py" "$SRC/world.yaml" | sed -n '1,/^Fault mechanisms/p' | sed '$d'
+echo "== world (v2, offline shape check; the engine checks the rest)"
+"$PY" -I "$ROOT/scripts/simhours_world.py" check "$SRC/world.yaml"
+"$PY" -I "$ROOT/scripts/simhours_world.py" v1-view "$SRC/world.yaml" "$STAGE/world.v1.yaml"
 
 world_id="$(sed -n 's/^id: //p' "$SRC/world.yaml")"
 world_version="$(sed -n 's/^version: //p' "$SRC/world.yaml" | head -1)"
@@ -35,7 +39,8 @@ for dir in "$SRC"/scenarios/*/; do
 	grep -q "^world: {id: $world_id, version: $world_version}" "$dir/scenario.yaml" \
 		|| { echo "scenario must pin world $world_id $world_version"; exit 1; }
 	mkdir -p "$STAGE/$id"
-	cp "$dir"/{scenario,sealed,rubric}.yaml "$SRC/world.yaml" "$STAGE/$id/"
+	cp "$dir"/{scenario,sealed,rubric}.yaml "$STAGE/$id/"
+	cp "$STAGE/world.v1.yaml" "$STAGE/$id/world.yaml"
 	"$PY" -I "$ROOT/simhours-scenario-author/scripts/check.py" "$STAGE/$id"
 done
 
