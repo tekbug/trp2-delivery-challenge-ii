@@ -12,3 +12,5 @@ sandbox/
 node_modules/
 *.log
 .DS_Store
+.venv/
+dist/
