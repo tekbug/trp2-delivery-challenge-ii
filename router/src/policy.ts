@@ -20,12 +20,16 @@ export interface Policy {
 	no_switch: NoSwitch[];
 }
 
-function globToRegExp(glob: string): RegExp {
+// Placeholders first, so a later replacement cannot rewrite the regex an earlier one inserted.
+// (v0.1.0 replaced `*` after inserting `.*`, so `**/payments/**` missed nested paths; see OBS-4.)
+export function globToRegExp(glob: string): RegExp {
 	const re = glob
 		.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-		.replace(/\*\*\//g, "(?:.*/)?")
-		.replace(/\*\*/g, ".*")
-		.replace(/\*/g, "[^/]*");
+		.replace(/\*\*\//g, "\u0000")
+		.replace(/\*\*/g, "\u0001")
+		.replace(/\*/g, "[^/]*")
+		.replace(/\u0000/g, "(?:.*/)?")
+		.replace(/\u0001/g, ".*");
 	return new RegExp(`^${re}$`);
 }
 

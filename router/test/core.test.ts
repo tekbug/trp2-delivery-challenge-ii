@@ -6,7 +6,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { breakEvenCalls, estimateCall, type PriceTable } from "../src/cost.ts";
 import type { Advice, Features } from "../src/engines/types.ts";
-import { applyPolicy, loadPolicy } from "../src/policy.ts";
+import { applyPolicy, globToRegExp, loadPolicy } from "../src/policy.ts";
+
+test("floor globs match nested paths and nothing else (regression: OBS-4)", () => {
+	const nested = globToRegExp("**/payments/**");
+	const top = globToRegExp("payments/**");
+	assert.ok(nested.test("services/ledger/payments/refund.py"));
+	assert.ok(nested.test("payments/x/y.py"));
+	assert.ok(top.test("payments/a/b/c.py"));
+	assert.ok(!nested.test("services/paymentsx/refund.py"));
+	assert.ok(!top.test("src/payments.py"));
+	assert.ok(globToRegExp("*.py").test("a.py") && !globToRegExp("*.py").test("a/b.py"));
+});
 
 // The brief's worked example (Prompt caching prices A, 5 Dec 2026): frontier input price 1.0 per token-unit,
 // cache read 0.05×, cache write 1.25×; the other model costs one fifth.
