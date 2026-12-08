@@ -11,7 +11,9 @@
 # The world is a world v2 in the software domain (engine check, 2026-12-09: a software project's
 # world needs "domain": "software", an id software/<slug>, and at least one software component;
 # units may sit beside it). The bundled checkers only read world v1, so this script:
-#   - checks the world v2's shape offline (scripts/simhours_world.py check), and
+#   - checks the world v2's shape offline (scripts/simhours_world.py check),
+#   - lints every id-like field against the engine's slug pattern (scripts/simhours_slugs.py),
+#     which the skills' check.py does not fully cover, and
 #   - runs the scenario checker against a v1 view of the world's units, staged under dist/ and
 #     never packed (incident scenarios only name units).
 # The engine is the authority on the world v2 itself: run world_validate / scenario_check over the
@@ -28,6 +30,7 @@ mode="${1:-pack}"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 echo "== world (v2, offline shape check; the engine checks the rest)"
 "$PY" -I "$ROOT/scripts/simhours_world.py" check "$SRC/world.yaml"
+"$PY" -I "$ROOT/scripts/simhours_slugs.py" "$SRC/world.yaml"
 "$PY" -I "$ROOT/scripts/simhours_world.py" v1-view "$SRC/world.yaml" "$STAGE/world.v1.yaml"
 
 world_id="$(sed -n 's/^id: //p' "$SRC/world.yaml")"
@@ -42,6 +45,7 @@ for dir in "$SRC"/scenarios/*/; do
 	cp "$dir"/{scenario,sealed,rubric}.yaml "$STAGE/$id/"
 	cp "$STAGE/world.v1.yaml" "$STAGE/$id/world.yaml"
 	"$PY" -I "$ROOT/simhours-scenario-author/scripts/check.py" "$STAGE/$id"
+	"$PY" -I "$ROOT/scripts/simhours_slugs.py" "$dir"/{scenario,sealed,rubric}.yaml
 done
 
 [ "$mode" = pack ] || exit 0
