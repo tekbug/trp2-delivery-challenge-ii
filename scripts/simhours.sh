@@ -8,9 +8,9 @@
 #   scenarios/<id>/scenario.yaml, sealed.yaml, rubric.yaml
 # It holds the sealed halves, so it goes to dist/ (gitignored) and is uploaded only on Sim Hours.
 #
-# The project's world must be in the software domain (id software/<slug>). The bundled world
-# check.py predates domain ids and refuses a "/" in a world id, so the world is checked on a copy
-# with the domain stripped; the engine's Check is the verdict on the id itself.
+# The world's id field is a plain slug (the engine's schema refuses "software/..." there): the
+# project puts the world in its software domain and adds the handle, so it is stored as
+# software/<handle>-<slug>. Engine check, 2026-12-09: "id: schema.string_pattern_mismatch".
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/.venv/bin/python"
@@ -21,11 +21,10 @@ STAGE="$OUT/stage"
 mode="${1:-pack}"
 
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-grep -q '^id: software/' "$SRC/world.yaml" || { echo "world id must be software/<slug>"; exit 1; }
+grep -Eq '^id: [a-z0-9][a-z0-9._-]{0,99}$' "$SRC/world.yaml" || { echo "world id must be a plain slug (no domain)"; exit 1; }
 
-echo "== world (checked with the domain stripped from its id)"
-sed 's#^id: software/#id: #' "$SRC/world.yaml" > "$STAGE/world-slug-only.yaml"
-"$PY" -I "$ROOT/simhours-world-author/scripts/check.py" "$STAGE/world-slug-only.yaml" | sed -n '1,/^Fault mechanisms/p' | sed '$d'
+echo "== world"
+"$PY" -I "$ROOT/simhours-world-author/scripts/check.py" "$SRC/world.yaml" | sed -n '1,/^Fault mechanisms/p' | sed '$d'
 
 world_id="$(sed -n 's/^id: //p' "$SRC/world.yaml")"
 world_version="$(sed -n 's/^version: //p' "$SRC/world.yaml" | head -1)"

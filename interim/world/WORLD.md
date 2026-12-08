@@ -1,4 +1,4 @@
-# The Copperline agent platform (world `software/copperline-agents` 1.0.0)
+# The Copperline agent platform (world `copperline-agents` 1.0.0, stored in the project's software domain)
 
 This is the world as the people who run it would describe it. The machine-readable world is `world.yaml`; this page carries the same facts in prose, with where each provider or Pi behaviour comes from (documentation, or our own observation in `interim/observations/`).
 

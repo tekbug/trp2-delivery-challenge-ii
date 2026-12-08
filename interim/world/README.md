@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `world.yaml` | The Copperline agent platform as a Sim Hours world (`software/copperline-agents` 1.0.0): the project's world, in the software domain the project requires. |
+| `world.yaml` | The Copperline agent platform as a Sim Hours world, id `copperline-agents` 1.0.0. The id field is a plain slug: the project puts the world in its software domain and adds the handle itself (stored as `software/<handle>-copperline-agents`). |
 | `WORLD.md` | The same world in prose: the call flow, model pool, prices and cache behaviour (documented or observed), owners, paging, where to look. |
 | `scenarios/<id>/` | One incident each: `scenario.yaml` (public half), `sealed.yaml` and `rubric.yaml` (sealed half). Every scenario pins the world above. |
 
