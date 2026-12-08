@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run Pi (pinned 1.8.0) in the dev container with the copperline-router extension loaded.
+# Pi has no permission prompts, so it only ever runs in here. Only variables from .env reach it.
+#
+#   scripts/pi-dev.sh                         interactive Pi in sandbox/
+#   scripts/pi-dev.sh -p "list the files"     one-shot (print mode)
+#   PI_NO_ROUTER=1 scripts/pi-dev.sh ...      Pi without our extension (configurations A and B)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+IMAGE="copperline/pi-dev:1.8.0"
+
+docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -t "$IMAGE" "$ROOT/docker/pi-dev"
+mkdir -p "$ROOT/.pi-home" "$ROOT/sandbox" "${TRACE_DIR:=$ROOT/.traces}"
+cp "$ROOT/docker/pi-dev/agent/models.json" "$ROOT/.pi-home/models.json"
+
+args=()
+[ -f "$ROOT/.env" ] && args+=(--env-file "$ROOT/.env")
+[ -t 0 ] && [ -t 1 ] && args+=(-it)
+for v in ROUTER_ENGINE ROUTER_HORIZON_CALLS ROUTER_POLICY ROUTER_PRICES PROBE_SETMODEL_AFTER_TOOL PROBE_COMPACT_AT_TURN; do
+	[ -n "${!v:-}" ] && args+=(-e "$v=${!v}")
+done
+ext=()
+[ -z "${PI_NO_ROUTER:-}" ] && ext+=(--extension /router/src/index.ts)
+[ -n "${PI_PROBE_EXT:-}" ] && ext+=(--extension "/repo/$PI_PROBE_EXT")
+
+exec docker run --rm "${args[@]}" \
+	-e ROUTER_TRACE_DIR=/traces \
+	-v "$ROOT/router:/router:ro" \
+	-v "$ROOT:/repo:ro" \
+	-v "$ROOT/.pi-home:/pi-agent" \
+	-v "$ROOT/sandbox:/workspace" \
+	-v "$TRACE_DIR:/traces" \
+	"$IMAGE" "${ext[@]}" "$@"

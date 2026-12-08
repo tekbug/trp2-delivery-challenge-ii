@@ -1,0 +1,45 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "local": {
+      "name": "Docker Model Runner",
+      "baseUrl": "http://model-runner.docker.internal/engines/v1",
+      "api": "openai-completions",
+      "apiKey": "dmr-no-key",
+      "models": [
+        {
+          "id": "hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs",
+          "name": "flint-v1.1",
+          "reasoning": true,
+          "contextWindow": 32768,
+          "maxTokens": 8192,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        },
+        {
+          "id": "hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m",
+          "name": "qwen3-0.6b",
+          "reasoning": false,
+          "contextWindow": 32768,
+          "maxTokens": 4096,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    },
+    "localb": {
+      "name": "Docker Model Runner (second name, probes only)",
+      "baseUrl": "http://model-runner.docker.internal/engines/v1",
+      "api": "openai-completions",
+      "apiKey": "dmr-no-key",
+      "models": [
+        {
+          "id": "hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m",
+          "name": "qwen3-0.6b (b)",
+          "reasoning": false,
+          "contextWindow": 32768,
+          "maxTokens": 4096,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}
