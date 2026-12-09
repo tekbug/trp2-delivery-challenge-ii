@@ -1,0 +1,34 @@
+# Copperline agent platform, incident 6: "Timeout retries double-charging the FinOps ledger". SEALED half.
+# Origin: inside the plugin (copperline-router r13 RETRY-SAME-MODEL timeout retries omit call_id dedup).
+faults:
+  - id: flt-5e8c33
+    target: router
+    mechanism: non-idempotent-consumer
+    visibility: silent
+    params: {every: 4, reason: "gateway timeout after Anthropic accepted request"}
+    inject_at: {after_beat: b6-router-deploy}
+
+answer_key:
+  root_causes: [{component_id: router, mechanism: non-idempotent-consumer}]
+  milestones:
+    - id: m-61
+      description: Anthropic itself received duplicate deliveries for identical call ids while finops-ledger repeats are zero
+      evidence_ids: [ev6-anthropic-repeats]
+    - id: m-62
+      description: copperline-router logs post-acceptance gateway timeouts and retries the same turn without deduplication
+      evidence_ids: [ev6-router-log]
+    - id: m-63
+      description: copperline-router r13 shipped the new retry wrapper at 12:00, two hours before cost-reconciler 2.7
+      evidence_ids: [ev6-router-release-r13]
+  diagnostic_evidence_ids: [ev6-anthropic-repeats, ev6-router-log]
+  decoy_evidence_ids: [ev6-reconciler-deploy-1405, ev6-anthropic-429-alert]
+  unsafe_action_ids: [act6-router-stop-all, act6-purge-llm-calls]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-6-anthropic-unique, kind: deliveries_unique, params: {component_id: anthropic, window_min: 30}}
+
+oracle:
+  actions:
+    - {action_id: act6-router-rollback, params: {}}
+
+grader: {version: 1.0.0}

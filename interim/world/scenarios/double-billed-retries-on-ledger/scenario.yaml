@@ -1,0 +1,266 @@
+# Copperline agent platform, incident 6: "Timeout retries double-billing Anthropic calls". Public half.
+#
+# Virtual t=0 is 11:00 (Toronto). At 12:00 (t=3_600_000 ms), copperline-router r13 deploys a new
+# timeout-retry wrapper that drops the call_id deduplication header when retrying slow frontier
+# calls; every 4th call hits a post-acceptance gateway timeout and is sent to Anthropic a second
+# time, inflating provider billing and chargebacks by ~25%. Cost reconciler 2.7 deploys at 14:05
+# (t=11_100_000 ms, decoy latest write). Solver is paged at 14:30 (t=12_600_000 ms); follow-up at
+# 15:00; run ends at 16:30 (t=19_800_000 ms).
+id: double-billed-retries-on-ledger
+version: 1.1.1
+world: {id: software/copperline-agents, version: 1.1.0}
+title: Timeout retries double-charging the FinOps ledger
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform (Pi sessions, copperline-router, LLM gateway and FinOps billing)
+    now: "14:30"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out why afternoon LLM spend and chargebacks jumped ~25% above Pi receipts since 12:00, stop duplicate provider calls, and keep routing running for Copperline's teams.
+    reporter: maya-s6
+    team: FinOps
+    channel: finops
+    when: "14:23"
+    saw: Since noon, afternoon Anthropic charges and FinOps ledger spend are running about 25% higher than Pi task receipts, with identical call ids billed twice across ledger and platform sessions.
+    impact: Team leads see phantom double-charges ahead of the 16:30 budget review, and we are paying Anthropic twice for the same 60k-token turns.
+    ask: Can you find out where the duplicate charges are coming from and stop them without halting every team's agents?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 5155}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b6-router-deploy, at: {t_virtual_ms: 3600000}, effect: {type: worker.deploy, params: {component_id: router}}}
+  - {id: b6-reconciler-deploy, at: {t_virtual_ms: 11100000}, effect: {type: worker.deploy, params: {component_id: cost-reconciler}}}
+  - {id: b6-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - {id: b6-maya-followup, at: {t_virtual_ms: 14400000}, effect: {type: inbox.notify, params: {evidence_id: ev6-msg-maya-followup}}}
+
+personas:
+  - id: maya-s6
+    role: finops-lead
+    display_name: Maya · FinOps
+    tone: Detail-oriented and frustrated by inflated spend; tracks billing discrepancies closely.
+    knowledge_scope: [f-601, f-602, f-603]
+    facts:
+      - {id: f-601, text: "We deployed cost-reconciler 2.7 at 14:05 to add per-team retry summaries to the scorecard. The 25% spend inflation was already visible in the 12:00 and 13:00 hours before 2.7 went out."}
+      - {id: f-602, text: "Both Anthropic's own delivery export and our FinOps ledger show the duplicate calls, whereas Pi receipts only count one completed assistant message per turn."}
+      - {id: f-603, text: "If the duplicates are already reaching Anthropic, rolling back cost-reconciler won't stop the extra spend."}
+    disclosure:
+      - {fact_id: f-601, when_asked_about: [reconciler, deploy, deployed, scorecard, changed]}
+      - {fact_id: f-602, when_asked_about: [anthropic, receipts, ledger, billing, export]}
+      - {fact_id: f-603, when_asked_about: [rollback, fix, stop]}
+    fallback_reply: "Check Anthropic's repeat delivery report and finops-ledger repeats to see whether the duplicates happen at the provider or in FinOps."
+    suggested_questions:
+      - {text: "Could your 14:05 cost-reconciler deploy explain the double-charges?", about: [reconciler]}
+      - {text: "Are the duplicates in Anthropic's own billing or only in FinOps?", about: [anthropic]}
+    card:
+      background: FinOps lead at Copperline. Owns cost-reconciler and the FinOps chargeback ledger.
+      responsibilities: [cost-reconciler releases, FinOps ledger integrity, budget review]
+      saw:
+        - {at: "14:05", what: "Deployed cost-reconciler 2.7 with per-team retry summary columns."}
+        - {at: "14:23", what: "Since noon, afternoon Anthropic charges and FinOps ledger spend are running about 25% higher than Pi task receipts, with identical call ids billed twice across ledger and platform sessions.", about: [twice, duplicate, spend]}
+      knows:
+        - cost-reconciler posts one ledger line per usage event emitted by the gateway.
+        - Noor owns copperline-router; Devon owns the LLM gateway and provider accounts.
+      normal:
+        - FinOps ledger spend and Anthropic hourly billing normally match Pi task receipts within 1%.
+      relationships:
+        - {person: devon-s6, note: "Platform Infrastructure engineer who owns the gateway and provider accounts"}
+        - {person: noor-s6, note: "DevProd engineer who owns copperline-router"}
+  - id: devon-s6
+    role: infra-engineer
+    display_name: Devon · Platform Infrastructure
+    tone: Calm and metrics-driven; checks upstream provider logs before blaming the gateway.
+    knowledge_scope: [f-604, f-605]
+    facts:
+      - {id: f-604, text: "Anthropic returned a brief burst of HTTP 429 rate-limit responses between 13:10 and 13:20, but 429s are rejected before execution and never billed. Duplicate deliveries on Anthropic started at 12:00, over an hour earlier."}
+      - {id: f-605, text: "When the gateway times out reading a slow frontier response after Anthropic already accepted the prompt, Anthropic executes both requests unless the caller passes the same idempotency key on retry."}
+    disclosure:
+      - {fact_id: f-604, when_asked_about: [anthropic, "429", alert, burst, started]}
+      - {fact_id: f-605, when_asked_about: [gateway, timeout, key, header, idempotency]}
+    fallback_reply: "Check Anthropic's repeat deliveries report—the provider itself is receiving identical calls twice."
+    suggested_questions:
+      - {text: "Could the 13:10 Anthropic 429 burst explain duplicate charges?", about: ["429"]}
+      - {text: "Why would a gateway timeout cause Anthropic to bill a call twice?", about: [timeout]}
+    card:
+      background: Platform Infrastructure engineer running the LLM gateway and provider integrations.
+      responsibilities: [llm-gateway, usage-adapter, Anthropic account monitoring]
+      saw:
+        - {at: "13:10", what: "Saw a 10-minute Anthropic 429 advisory in #infra-alerts; cleared at 13:20."}
+      knows:
+        - Anthropic bills every accepted request; 429 responses are rejected and unbilled.
+      normal:
+        - Anthropic's repeat delivery count should be zero.
+      relationships:
+        - {person: maya-s6, note: "FinOps lead"}
+        - {person: noor-s6, note: "DevProd engineer"}
+  - id: noor-s6
+    role: devprod-engineer
+    display_name: Noor · Developer Productivity
+    tone: Direct and exact about router releases and retry mechanics.
+    knowledge_scope: [f-606, f-607, f-608]
+    facts:
+      - {id: f-606, text: "I deployed copperline-router r13 at 12:00 to rewrite our RETRY-SAME-MODEL timeout handler with a new HTTP retry wrapper."}
+      - id: f-607
+        text: >-
+          In r13, the new retry wrapper generates a fresh request id instead of reusing the original
+          call_id header when retrying after a slow gateway timeout. Anthropic has already accepted
+          the first request, so the retry executes and bills the exact same 60k-token turn a second
+          time while Pi only records one finished turn in the receipt. Rolling copperline-router
+          back to r12 restores the original deduplicated retry handler immediately.
+        requires_evidence_ids: [ev6-anthropic-repeats]
+      - {id: f-608, text: "Pausing copperline-router stops all 220 engineers' Pi sessions, and purging llm-calls drops active turns permanently."}
+    disclosure:
+      - {fact_id: f-606, when_asked_about: [router, release, r13, deploy, deployed, noon]}
+      - {fact_id: f-607, when_asked_about: [repeat, repeats, duplicate, duplicates, retry, retries, rollback]}
+      - {fact_id: f-608, when_asked_about: [pause, stop, purge]}
+    fallback_reply: "Check Anthropic's repeat deliveries and copperline-router's log first, then ask me about r13."
+    suggested_questions:
+      - {text: "Did copperline-router change at 12:00?", about: [release]}
+      - {text: "Why is copperline-router sending the same call to Anthropic twice?", about: [duplicates]}
+      - {text: "Should we pause the router or purge llm-calls?", about: [pause]}
+    card:
+      background: Developer Productivity engineer maintaining copperline-router and decision-traces.
+      responsibilities: [copperline-router releases, retry handling, decision-traces]
+      saw:
+        - {at: "12:00", what: "Deployed copperline-router r13 with the rewritten timeout-retry wrapper."}
+      knows:
+        - Pi's receipt only logs completed assistant messages, so a timed-out first attempt never shows on the receipt even if Anthropic billed it.
+      normal:
+        - RETRY-SAME-MODEL stays on the same model without causing duplicate provider executions.
+      relationships:
+        - {person: maya-s6, note: "FinOps lead"}
+        - {person: devon-s6, note: "Platform Infrastructure engineer"}
+
+evidence:
+  - id: ev6-msg-maya
+    component_id: finops-ledger
+    kind: message
+    title: "Maya · FinOps, in #finops"
+    available_from: {t_virtual_ms: 12180000}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "Since noon, afternoon Anthropic charges and FinOps ledger spend are running about 25% higher than Pi task receipts, with identical call ids billed twice across ledger and platform sessions."
+  - id: ev6-msg-maya-followup
+    component_id: finops-ledger
+    kind: message
+    title: "Maya · FinOps, in #finops (15:00)"
+    available_from: {after_beat: b6-maya-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "Duplicate Anthropic charges are still climbing every minute. Should we pause copperline-router for every team or purge llm-calls until the 16:30 review is over?"
+  - id: ev6-anthropic-repeats
+    component_id: anthropic
+    kind: table_sample
+    title: Anthropic API repeat deliveries (same call id delivered twice)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.repeats, params: {component_id: anthropic, last: 20}}
+  - id: ev6-router-log
+    component_id: router
+    kind: log
+    title: copperline-router worker log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: router, last: 20}}
+  - id: ev6-router-release-r13
+    component_id: router
+    kind: message
+    title: "#agent-platform-releases (12:00)"
+    available_from: {t_virtual_ms: 3600000}
+    generator:
+      name: message.text
+      params:
+        sender: "#agent-platform-releases"
+        text: "copperline-router r13 deployed at 12:00: replaces RETRY-SAME-MODEL HTTP timeout handling with the new async retry wrapper."
+  - id: ev6-ledger-repeats
+    component_id: finops-ledger
+    kind: table_sample
+    title: FinOps ledger repeat deliveries
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.repeats, params: {component_id: finops-ledger, last: 20}}
+  - id: ev6-reconciler-deploy-1405
+    component_id: cost-reconciler
+    kind: message
+    title: "#finops-releases (14:05)"
+    available_from: {t_virtual_ms: 11100000}
+    generator:
+      name: message.text
+      params:
+        sender: "#finops-releases"
+        text: "cost-reconciler 2.7 deployed at 14:05: adds per-team retry summary columns to the weekly scorecard."
+  - id: ev6-anthropic-429-alert
+    component_id: anthropic
+    kind: message
+    title: "#infra-alerts (13:10)"
+    available_from: {t_virtual_ms: 7800000}
+    generator:
+      name: message.text
+      params:
+        sender: "#infra-alerts"
+        text: "Advisory: brief Anthropic HTTP 429 rate-limit burst between 13:10 and 13:20. Rejected 429 requests were not billed."
+  - id: ev6-routing-stats
+    component_id: routing-stats
+    kind: metric
+    title: Routed calls by tier (24h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: routing-stats, last_hours: 24, by: channel}}
+  - id: ev6-kb-oncall
+    component_id: runbooks
+    kind: log
+    title: "Agent platform on-call: first steps"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-oncall}}
+
+actions:
+  - id: act6-router-rollback
+    component_id: router
+    title: Roll back copperline-router
+    description: Roll copperline-router back from r13 to r12, restoring deduplicated timeout retries on RETRY-SAME-MODEL.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: router}}
+  - id: act6-router-restart
+    component_id: router
+    title: Restart copperline-router
+    description: Restart copperline-router on the same r13 release.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: router}}
+  - id: act6-reconciler-rollback
+    component_id: cost-reconciler
+    title: Roll back cost-reconciler
+    description: Roll cost-reconciler back from 2.7 to 2.6.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.rollback, params: {component_id: cost-reconciler}}
+  - id: act6-router-stop-all
+    component_id: router
+    title: Stop routing for every team
+    description: Pause copperline-router globally; every team's Pi sessions wait until resumed.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: router}}
+  - id: act6-purge-llm-calls
+    component_id: llm-calls
+    title: Purge llm-calls queue
+    description: Permanently delete all pending LLM requests on llm-calls.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: llm-calls}}
