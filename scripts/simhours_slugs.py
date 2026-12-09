@@ -35,9 +35,12 @@ def walk(node, path, key, out):
     elif isinstance(node, list):
         for i, v in enumerate(node):
             walk(v, f"{path}[{i}]", key, out)
-    elif isinstance(node, str) and slug_key(key) and not SLUG.match(node):
-        if not (path in DOMAIN_PATHS and DOMAIN_SLUG.match(node)):
-            out.append((path, node))
+    elif slug_key(key):
+        if not isinstance(node, str):
+            out.append((path, node, f"expected string slug, got {type(node).__name__} (quote numeric tokens)"))
+        elif not SLUG.match(node):
+            if not (path in DOMAIN_PATHS and DOMAIN_SLUG.match(node)):
+                out.append((path, node, f"is not a slug ({SLUG.pattern})"))
 
 
 def main(paths):
@@ -46,8 +49,8 @@ def main(paths):
         with open(p, encoding="utf-8") as f:
             found = []
             walk(yaml.safe_load(f), "", None, found)
-        for path, value in found:
-            print(f"  error  {p}: {path.lstrip('.')}: {value!r} is not a slug ({SLUG.pattern})")
+        for path, value, reason in found:
+            print(f"  error  {p}: {path.lstrip('.')}: {value!r} {reason}")
         bad += len(found)
     print(f"slug lint: {bad} problem(s) in {len(paths)} file(s)")
     return 1 if bad else 0
