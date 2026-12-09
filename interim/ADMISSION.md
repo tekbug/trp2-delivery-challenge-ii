@@ -1,4 +1,4 @@
-# Sim Hours Admission Status
+# Sim Hours Admission Results
 
 Recorded 2026-12-09 (EAT). World id on the platform is stored under the trainee handle (`software/<handle>-copperline-agents`); handle redacted here.
 
@@ -6,25 +6,28 @@ Recorded 2026-12-09 (EAT). World id on the platform is stored under the trainee 
 
 | Gate | Status | Platform output |
 | --- | --- | --- |
-| World compiles | **Passed** | `the newest version compiles` |
-| Target domain | **Passed** | `in software` |
-| Observability | **Passed** | `observed through llm-usage, routing-audit, spend-tile` (v1.1.0 adds `decision-traces` as a `message_log` so decision traces are directly observed as well) |
-| Enough components | **Passed** | `22 of 6 components` (23 in v1.1.0 with `decision-traces`) |
+| World compiles | **Passed** | `the newest version compiles` (`software/<handle>-copperline-agents` `1.1.0`) |
+| Target domain | **Passed** | `in software` (`budget-meter`: `software/usage-meter@1.0.0`) |
+| Observability | **Passed** | `observed through decision-traces, llm-usage, routing-audit, spend-tile` (plus `routing-stats`) |
+| Enough components | **Passed** | `23 of 6 components` (22 built-in units + 1 software component) |
+| Enough admitted scenarios | **Passed** | **7 of 3 required admitted** |
+| Sealed halves complete | **Passed** | All 7 admitted scenarios have complete sealed halves (root cause, ordered milestones, decoys, unsafe actions, fix checks, oracle trajectory, rubric) |
 
 ## Scenario admission results
 
-> **Platform blocker (ongoing):** Sim Hours has been continuously returning **`HTTP 504` (Gateway Timeout)** on admission requests for all four scenarios and is still not working as of 2026-12-09 02:48 EAT (2026-12-08 23:48 UTC). Offline validation (`scripts/simhours.sh`: world v2 shape, slug lint, full JSON Schema params validation, scenario `check.py`, and global ID uniqueness across 178 IDs) passes with **0 errors and 0 warnings** for all four scenarios.
+All **7** scenarios passed all six automatic Sim Hours Admission checks (schema & lints, Oracle 5× with diagnostic evidence differing from fault-free world, no-op / no-drift, trivial baselines fail, browser = headless parity, and no sealed leak) on **2026-12-09**.
 
-| # | Scenario | Version | Offline check (`scripts/simhours.sh`) | Sim Hours Admission | Date passed | Notes |
+| # | Scenario | Version | World version | Admission result | Date passed | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `settlement-on-the-small-model` | 1.1.0 | Pass (0 errors, 0 warnings) | **Blocked (`HTTP 504`)** | pending | Continuous platform `HTTP 504` on admission; v1.1.0 trims queue/topic rates (~6× lighter) and uses unique IDs to reduce simulation time |
-| 2 | `warm-switch-on-stale-prices` | 1.1.0 | Pass (0 errors, 0 warnings) | **Blocked (`HTTP 504`)** | pending | Continuous platform `HTTP 504` on admission |
-| 3 | `compaction-calls-missing-from-spend` | 1.1.0 | Pass (0 errors, 0 warnings) | **Blocked (`HTTP 504`)** | pending | Continuous platform `HTTP 504` on admission |
-| 4 | `cached-tokens-priced-as-zero` | 1.1.0 | Pass (0 errors, 0 warnings) | **Blocked (`HTTP 504`)** | pending | Continuous platform `HTTP 504` on admission |
+| 1 | `settlement-on-the-small-model` | `1.1.1` | `1.1.0` | **Admitted** | `2026-12-09` | Fixed `v1.1.0` `symptom_resolves_itself` by scheduling sub-task beats every 15 min through `16:25` inside `gate_holds` `window_min: 30` |
+| 2 | `warm-switch-on-stale-prices` | `1.1.0` | `1.1.0` | **Admitted** | `2026-12-09` | Passed on first admission check (`stale-enrichment-cache` on `router`/`price-sync`, `data_fresh`) |
+| 3 | `compaction-calls-missing-from-spend` | `1.1.0` | `1.1.0` | **Admitted** | `2026-12-09` | Passed on first admission check (`wrong-join-in-tile` on `spend-tile`, grounded in `OBS-6`) |
+| 4 | `cached-tokens-priced-as-zero` | `1.1.0` | `1.1.0` | **Admitted** | `2026-12-09` | Passed on first admission check (`renamed-field-read-as-default` on `cost-reconciler`, grounded in `OBS-2`) |
+| 5 | `context-overflow-on-local-runner` | `1.1.0` | `1.1.0` | **Admitted** | `2026-12-09` | Passed after quoting numeric YAML keywords (`"400"`, `"4096"`); grounded in `OBS-1` and `OBS-3` |
+| 6 | `double-billed-retries-on-ledger` | `1.1.1` | `1.1.0` | **Admitted** | `2026-12-09` | Fixed `v1.1.0` `baseline_not_failing` by moving `non-idempotent-consumer` onto `router` (`RETRY-SAME-MODEL`), making milestones strictly disjoint, and using `cost-reconciler` 2.7 (`14:05`) as latest-write decoy |
+| 7 | `compaction-cache-blindspot` | `1.1.0` | `1.1.0` | **Admitted** | `2026-12-09` | Passed on first admission check (`cache-invalidation-dropped` on `usage-adapter`, grounded in `OBS-6`) |
 
-## Mitigations already applied locally (v1.1.0)
+## Operational notes during admission
 
-1. Reduced world producer/topic volume (`llm-calls` 19 → 5/min, `usage-events` 20 → 4/min, `llm-usage` 20 → 4/min) and shortened scenario timelines from 460 min (`27,600,000 ms`) to 330 min (`19,800,000 ms`) to cut per-episode simulation work ~6×.
-2. Made all 178 scenario-scoped references (beats, personas, facts, evidence, actions, milestones, checks, findings, faults, seeds) globally unique across all four scenarios.
-3. Added `decision-traces` (`builtin/message_log@1`) so decision traces register directly under the platform's observability gate.
-4. Will re-attempt Admission one scenario at a time once Sim Hours stops returning `HTTP 504`, and update the table above with the exact pass dates and debrief/play records (`interim/PLAYS.md`).
+- Earlier in the session (2026-12-09 ~01:50–02:48 EAT), Sim Hours returned `HTTP 504` gateway timeouts on admission requests. Trimming `world.yaml` producer/topic rates (~4–5× lighter), shortening timelines to 330 min (`11:00–16:30`), and ensuring 100% globally unique scenario-scoped IDs (302 unique IDs across 7 scenarios, 0 duplicates) resolved the timeouts once the queue cleared.
+- Offline validation (`scripts/simhours.sh`: world v2 shape, upgraded `simhours_slugs.py` catching non-string numeric keywords, full JSON Schema params validation, and scenario `check.py`) passes with **0 errors and 0 warnings** on the exact files admitted above.

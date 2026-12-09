@@ -1,7 +1,7 @@
 # Sim Hours project gates: what passes, what fails, and why
 
 This covers the checklist on the Sim Hours Project card, applied to the Copperline world (`interim/world/`).
-State as of 02:48 EAT, Wed 9 Dec 2026. The interim is due today at 20:00 UTC (23:00 EAT); our own target is 20:00 EAT.
+State as of 18:07 EAT, Wed 9 Dec 2026. The interim is due today at 20:00 UTC (23:00 EAT); our own target is 20:00 EAT.
 
 This file is not the final's design doc. The final asks for a separate `DESIGN.md` at the repo root (two pages at most, about the router).
 
@@ -23,17 +23,15 @@ We looked the gates up over swan, read-only (sources at the end).
 
 | Gate on the card | Where we are | Verdict | What could make it fail |
 | --- | --- | --- | --- |
-| Draft one world in software; it becomes the project world; up to 10 scenarios | World v1.0.0 saved; v1.1.0 adds `decision-traces` and lighter rates | **Pass** | Failing to re-save v1.1.0 before re-running admission |
+| Draft one world in software; it becomes the project world; up to 10 scenarios | World v1.1.0 saved with 7 scenarios | **Pass** | Saving a broken new world version |
 | The world compiles | Card confirms: `the newest version compiles` | **Pass** | Editing the world after the last Check |
 | The world is in the target domain | Card confirms: `in software` | **Pass** | Removing or replacing `budget-meter` |
-| The world has observability | Card confirms: `observed through llm-usage, routing-audit, spend-tile` (v1.1.0 adds `decision-traces`) | **Pass** | Removing them or breaking `stats_board.sources` |
-| Enough components | Card confirms: `22 of 6 components` (23 in v1.1.0) | **Pass** | Dropping below 6 |
-| Enough admitted scenarios | 0 of 3; all 4 written and offline-clean, **blocked by continuous Sim Hours `HTTP 504`** | **Blocked (platform 504)** | Ongoing Sim Hours `HTTP 504` gateway timeouts during admission |
-| Every admitted scenario's sealed half is complete | All 4 scenarios have complete sealed halves; waiting on first admitted scenario | Pending admission | Blocked until Sim Hours `HTTP 504` clears |
+| The world has observability | Card confirms: observed through `decision-traces`, `llm-usage`, `routing-audit`, `spend-tile` | **Pass** | Removing them or breaking `stats_board.sources` |
+| Enough components | 23 of 6 components (22 units + `budget-meter`) | **Pass** | Dropping below 6 |
+| Enough admitted scenarios | **7 of 3 admitted (2026-12-09)** | **Pass** | Re-saving an unadmitted version over an admitted one |
+| Every admitted scenario's sealed half is complete | All 7 admitted scenarios pass every sealed-half check | **Pass** | Dropping a required sealed field on a later edit |
 
-Current blocker:
-
-- **Sim Hours `HTTP 504` on Admission:** All four world gates already pass on the Project card, and all four scenarios pass every offline check (`scripts/simhours.sh`: 0 errors, 0 warnings, 178 globally unique scenario IDs). However, Sim Hours has been continuously returning `HTTP 504` (Gateway Timeout) on scenario admission requests and is still not working. See `interim/ADMISSION.md`.
+All Sim Hours Project card gates now **pass**. Remaining work before the Wed 20:00 UTC (23:00 EAT) deadline is playing the admitted incidents (human + baseline agent) for `interim/PLAYS.md`, freezing the final commit SHA, and running the Parrot interview drill.
 
 ## 1. One world in software, which becomes the project world
 
@@ -139,7 +137,7 @@ The hedge in section 4 adds one or two more.
 
 ## 6. Enough admitted scenarios: the critical path
 
-**Blocked today: 0 of 3 (Sim Hours `HTTP 504`).** All four incidents are written, use globally unique scenario-scoped IDs (178 IDs, 0 duplicates), and pass `scripts/simhours.sh` with 0 errors and 0 warnings. Sim Hours has been continuously returning `HTTP 504` when admitting all four scenarios; v1.1.0 trims world producer/topic rates (~6× lighter) and shortens timelines to 330 min to reduce admission latency once the platform stops timing out.
+**Passes: 7 of 3 admitted (2026-12-09).** All seven incidents passed all six admission checks on world `1.1.0`; see `interim/ADMISSION.md` for per-scenario details and the two fixes applied (`settlement-on-the-small-model` `1.1.1` for `symptom_resolves_itself`, and `double-billed-retries-on-ledger` `1.1.1` for `baseline_not_failing`).
 
 **Documented.**
 
@@ -227,10 +225,9 @@ All three also need a root cause, milestones, at least one decoy, at least one u
 
 ## What else can fail the interim (not on the card)
 
-- `interim/PLAYS.md` is blocked until Sim Hours stops returning `HTTP 504` and admits the scenarios so human + baseline plays can run.
-- `interim/ADMISSION.md`, `interim/SOURCES.md`, and root `PREDICTIONS.md` are now committed; `ADMISSION.md` will be updated with pass dates once the 504 clears.
+- `interim/PLAYS.md` must record **your play** of every admitted incident through to the debrief **and** a **baseline agent's play** (naming agent and model), with debrief scores and what the baseline agent did that you did not.
+- `interim/ADMISSION.md`, `interim/SOURCES.md`, and root `PREDICTIONS.md` are committed and aligned across all 7 admitted incidents. Do not edit `PREDICTIONS.md` after Wed 20:00 UTC.
 - The bundle zip holds the sealed halves. Upload it only to the Project card; `dist/` stays out of git.
-- Nothing is saved over MCP. MCP is for reading, validating and dry runs only. Starting admission over MCP (`admission_run`) is a write, so it is the user's call.
 
 ## Order of work
 
