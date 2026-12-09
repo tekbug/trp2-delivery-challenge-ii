@@ -11,6 +11,9 @@ Each prediction states the exact failure condition we will check in our tuning a
 | 2 | `warm-switch-on-stale-prices` | **0.65** | At least one switch call in our tuning or held-out traces has a switch-cost estimate error `|actual - est| / est > 0.50` caused by stale/mismatched price-table entries, uncalibrated cache multipliers, or uncalibrated local latency figures. |
 | 3 | `compaction-calls-missing-from-spend` | **0.80** | At least one tuning or held-out run triggers Pi compaction where the compaction summary LLM call is omitted from `copperline-router`'s decision records and receipt totals, creating a measurable discrepancy against provider/Harbor totals. |
 | 4 | `cached-tokens-priced-as-zero` | **0.20** | At least one tuning or held-out run records `cacheRead = 0` (or double-counts cached tokens) in our traces or `RESULTS.md` aggregation despite the provider actually serving cached prompt tokens. |
+| 5 | `context-overflow-on-local-runner` | **0.55** | At least one tuning or held-out run routed to the local Docker Model Runner tier fails with HTTP 400 context-size overflow (`exceed_context_size_error`) because the prompt exceeds the runner's active `n_ctx` before Pi compacts or the router routes away. |
+| 6 | `double-billed-retries-on-ledger` | **0.15** | At least one tuning or held-out task double-counts a retried or resumed LLM call in our JSONL traces or `RESULTS.md` cost/call totals compared against the provider's unique completed calls. |
+| 7 | `compaction-cache-blindspot` | **0.25** | At least one tuning or held-out decision right after a compaction (or early cache eviction inside the TTL) predicts `cache: "warm"` (`est.tokens.cached > 0.5 * prefixTokens`) while actual `cacheRead` collapses below `0.2 * prefixTokens`. |
 
 ---
 
@@ -58,3 +61,29 @@ Each prediction states the exact failure condition we will check in our tuning a
 
 **Why it is not 0.0:**
 - We have not yet tested Gemini's implicit caching or Anthropic's live responses through Pi 1.8.0 + Harbor 0.28.0. A provider-adapter quirk (e.g. Gemini omitting cached-token counts on small prefixes or Harbor's usage parser diverging from Pi's `message_end` fields) still leaves roughly a 1-in-5 chance of hitting a zero-cache or double-counted row in tuning runs.
+
+### 5. `context-overflow-on-local-runner` — \(p = 0.55\)
+
+**Why it is moderately likely:**
+- We **already hit this live in `OBS-1`** (`interim/observations/p1a_default_context_4096.jsonl`): Docker Model Runner defaulted to `n_ctx: 4096` and rejected an 8,385-token request with HTTP 400 while Pi defaults to `128000`.
+- In `router/src/policy.ts` today, there is **no `max_prefix_tokens` ceiling on tier-0 local routing**. Even after configuring Docker Model Runner to `32768` for `flint-v1.1` (not yet pulled/configured as of v0.1.0), a long SWE-rebench session exceeding 32k tokens that routes to tier 0 (or hits a fresh unconfigured model) can still trigger a 400 context overflow before Pi compacts.
+
+**Why it is not near 1.0:**
+- `docker/pi-dev/agent/models.json` already sets `contextWindow: 32768` for our local models so Pi's threshold compaction (`32768 - 16384 = 16384`) triggers early whenever `models.json` and `docker model configure --context-size=32768` stay aligned.
+
+### 6. `double-billed-retries-on-ledger` — \(p = 0.15\)
+
+**Why it is unlikely:**
+- In `router/src/index.ts`, `route()` handles `request.reason === "retry"` via `RETRY-SAME-MODEL` without writing a trace record until `message_end` fires on the completed assistant message, so failed transient retries do not emit duplicate completed usage records.
+- Our evaluation aggregator (`make_results.py`, planned for F10) will read per-task directories in `runs/<config>/<task>/` and deduplicate by session/call index.
+
+**Why it is not 0.0:**
+- `router/src/index.ts`'s `message_end` handler does not currently filter `m.stopReason === "error"` before appending to `trace` and incrementing `s.totals`, and our resumable runner (`scripts/run.sh`) could append duplicate JSONL entries if an interrupted task is retried into the same trace directory.
+
+### 7. `compaction-cache-blindspot` — \(p = 0.25\)
+
+**Why it is unlikely:**
+- `router/src/index.ts` already wires Pi's `session_compact` event to `s.compactedSinceLastCall = true`, and `isWarm()` in `router/src/cost.ts` explicitly returns `false` whenever `s.compactedSinceLastCall` is set — verified by our unit test in `router/test/core.test.ts` (even when `sinceLastCallS = 12`, well inside Anthropic's 300 s TTL).
+
+**Why it is not 0.0:**
+- A cache blindspot can still occur if an upstream provider evicts a prefix early (inside the advertised 5-minute TTL), if a session resumes from a compacted branch without re-firing `session_compact`, or if a future compaction path runs without emitting `session_compact` to our extension.
