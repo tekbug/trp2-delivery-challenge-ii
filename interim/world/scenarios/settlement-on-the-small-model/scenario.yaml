@@ -5,7 +5,7 @@
 # decoy latest write). Solver is paged at 14:30 (t=12_600_000 ms); Security writes at 14:55;
 # run ends at 16:30 (t=19_800_000 ms).
 id: settlement-on-the-small-model
-version: 1.1.0
+version: 1.1.1
 world: {id: software/copperline-agents, version: 1.1.0}
 title: Settlement tests on the small model
 clock_origin: "2026-12-09T11:00:00Z"
@@ -44,8 +44,13 @@ beats:
   - {id: b1-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
   - {id: b1-sub-7, at: {t_virtual_ms: 13500000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
   - {id: b1-ines, at: {t_virtual_ms: 14100000}, effect: {type: inbox.notify, params: {evidence_id: ev1-msg-ines}}}
-  - {id: b1-sub-8, at: {t_virtual_ms: 15000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
-  - {id: b1-sub-9, at: {t_virtual_ms: 17100000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-8, at: {t_virtual_ms: 14400000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-9, at: {t_virtual_ms: 15300000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-10, at: {t_virtual_ms: 16200000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-11, at: {t_virtual_ms: 17100000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-12, at: {t_virtual_ms: 18000000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-13, at: {t_virtual_ms: 18900000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
+  - {id: b1-sub-14, at: {t_virtual_ms: 19500000}, effect: {type: store.enqueue, params: {component_id: llm-calls, count: 3, attrs: {campaign: payments, channel: economy, source: engine, task: subtask}}}}
 
 personas:
   - id: rafa-s1
