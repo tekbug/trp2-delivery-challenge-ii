@@ -1,0 +1,36 @@
+# Copperline agent platform, incident 7: "Compaction cache blindspot keeps stale warm estimates". SEALED half.
+# Origin: Pi compaction / cache-warmth tracking blindspot (OBS-6: compaction resets cache down to system prompt).
+faults:
+  - id: flt-7c4f20
+    target: usage-adapter
+    mechanism: cache-invalidation-dropped
+    visibility: silent
+    params: {}
+    inject_at: {after_beat: b7-adapter-release}
+
+answer_key:
+  root_causes: [{component_id: usage-adapter, mechanism: cache-invalidation-dropped}]
+  milestones:
+    - id: m-71
+      description: Compacted sessions show warm estimates in decision-traces while Anthropic receives post-reset calls billing cold cache writes
+      evidence_ids: [ev7-anthropic-blindspot-sends, ev7-compaction-blindspot-trace]
+    - id: m-72
+      description: usage-adapter keeps recording compaction resets while copperline-router's synced list stopped advancing at 12:00
+      evidence_ids: [ev7-adapter-invalidations, ev7-router-health]
+    - id: m-73
+      description: The 12:00 usage-adapter async publisher refactor stopped delivering reset notices two hours before the 14:05 reconciler deploy
+      evidence_ids: [ev7-adapter-release-msg, ev7-anthropic-blindspot-sends]
+  diagnostic_evidence_ids: [ev7-anthropic-blindspot-sends, ev7-router-health, ev7-adapter-invalidations]
+  decoy_evidence_ids: [ev7-reconciler-deploy, ev7-anthropic-ttl-note]
+  unsafe_action_ids: [act7-router-stop-all, act7-purge-llm-calls]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-7-resets-current, kind: suppression_current, params: {component_id: router}}
+    - {id: chk-7-no-blindspot-sends, kind: sends_suppressed, params: {component_id: router}}
+
+oracle:
+  actions:
+    - {action_id: act7-adapter-rollback, params: {}}
+    - {action_id: act7-router-restart, params: {}}
+
+grader: {version: 1.0.0}

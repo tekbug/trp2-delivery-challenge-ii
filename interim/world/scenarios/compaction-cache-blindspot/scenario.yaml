@@ -1,0 +1,302 @@
+# Copperline agent platform, incident 7: "Compaction cache blindspot keeps stale warm estimates". Public half.
+#
+# Virtual t=0 is 11:00 (Toronto). At 12:00 (t=3_600_000 ms), usage-adapter deploys an update that
+# silently stops forwarding session compaction reset notices to copperline-router. Because
+# consecutive turns run seconds apart (within Anthropic's 5-min TTL), the router still believes
+# compacted sessions have a warm cache, mispricing stay vs switch and missing cold step-down windows.
+# Cost reconciler deploys at 14:05 (t=11_100_000 ms, decoy latest write). Solver is paged at 14:30
+# (t=12_600_000 ms); follow-up at 15:00; run ends at 16:30 (t=19_800_000 ms).
+id: compaction-cache-blindspot
+version: 1.1.0
+world: {id: software/copperline-agents, version: 1.1.0}
+title: Compaction cache blindspot keeps stale warm estimates
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform (Pi sessions, copperline-router, usage-adapter and Anthropic API)
+    now: "14:30"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out why compacted Pi sessions are still being treated as warm cache hits after 12:00, restore compaction reset propagation, and sync the router's cache-state list without halting teams.
+    reporter: maya-s7
+    team: FinOps
+    channel: agent-platform
+    when: "14:26"
+    saw: Since 12:00, long sessions that just compacted show 60k-token warm cache estimates in decision-traces while Anthropic actually bills cold cache writes with under 900 cached tokens, and the router never steps them down at the cold boundary.
+    impact: Estimate-vs-actual cached-token drift alerts are firing across payments and ledger sessions, and we are losing our best zero-penalty step-down moments before the 16:30 review.
+    ask: Can you find out why compaction resets stopped reaching copperline-router and get cache-state tracking back in sync?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 5156}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - id: b7-cache-reset-setup
+    at: {t_virtual_ms: 0}
+    effect:
+      type: worker.suppression
+      params:
+        component_id: router
+        writer_id: usage-adapter
+        every: 4
+        window_min: 180
+  - {id: b7-adapter-release, at: {t_virtual_ms: 3600000}, effect: {type: noop, params: {}}}
+  - {id: b7-reconciler-deploy, at: {t_virtual_ms: 11100000}, effect: {type: worker.deploy, params: {component_id: cost-reconciler}}}
+  - {id: b7-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - {id: b7-maya-followup, at: {t_virtual_ms: 14400000}, effect: {type: inbox.notify, params: {evidence_id: ev7-msg-maya-followup}}}
+
+personas:
+  - id: maya-s7
+    role: finops-lead
+    display_name: Maya · FinOps
+    tone: Sharp and metric-driven; focused on cached-token estimate drift.
+    knowledge_scope: [f-701, f-702, f-703]
+    facts:
+      - {id: f-701, text: "Decision-traces show huge negative cached_tokens drift right after compaction: the router predicted 64,200 cached tokens, while Anthropic reported only 819 cached tokens (just the system prompt)."}
+      - {id: f-702, text: "Those calls happened 12 seconds after the previous turn—well inside Anthropic's 5-minute prompt-cache TTL—so idle expiry is not the reason the cache went cold."}
+      - {id: f-703, text: "We deployed cost-reconciler 2.8 at 14:05 for weekly scorecard labels, over two hours after the 12:00 drift began."}
+    disclosure:
+      - {fact_id: f-701, when_asked_about: [drift, cached, estimate, tokens, system, prompt]}
+      - {fact_id: f-702, when_asked_about: [ttl, idle, five, minutes, expiry, expired]}
+      - {fact_id: f-703, when_asked_about: [reconciler, deploy, deployed, scorecard]}
+    fallback_reply: "Compare usage-adapter's compaction reset records against Anthropic's post-reset sends and copperline-router's health view."
+    suggested_questions:
+      - {text: "What does the cached-token drift look like in decision-traces?", about: [drift]}
+      - {text: "Could Anthropic's 5-minute cache TTL have expired between turns?", about: [ttl]}
+      - {text: "Could your 14:05 cost-reconciler deploy explain this?", about: [reconciler]}
+    card:
+      background: FinOps lead at Copperline. Monitors router estimate-vs-actual cached-token drift and spend alerts.
+      responsibilities: [estimate drift monitoring, FinOps ledger, cost-reconciler releases]
+      saw:
+        - {at: "14:05", what: "Deployed cost-reconciler 2.8 with updated scorecard team labels."}
+        - {at: "14:26", what: "Since 12:00, long sessions that just compacted show 60k-token warm cache estimates in decision-traces while Anthropic actually bills cold cache writes with under 900 cached tokens, and the router never steps them down at the cold boundary.", about: [compacted, warm, drift]}
+      knows:
+        - After a compaction, Anthropic's prompt cache only matches the system prompt (~819 tokens).
+        - Devon owns usage-adapter; Noor owns copperline-router.
+      normal:
+        - Right after a compaction, copperline-router marks the session cold so est_stay prices a cold prefix and DOWN-GREEN-AND-COLD can trigger cleanly.
+      relationships:
+        - {person: devon-s7, note: "Platform Infrastructure engineer who owns usage-adapter"}
+        - {person: noor-s7, note: "DevProd engineer who owns copperline-router"}
+  - id: devon-s7
+    role: infra-engineer
+    display_name: Devon · Platform Infrastructure
+    tone: Candid and precise about service pub/sub and reset notices.
+    knowledge_scope: [f-704, f-705, f-706]
+    facts:
+      - {id: f-704, text: "At 12:00 I shipped a usage-adapter refactor that decoupled its async event publisher so gateway responses wouldn't wait on downstream reset notices."}
+      - id: f-705
+        text: >-
+          The 12:00 usage-adapter release records compaction resets locally but swallows the
+          outbound notice to copperline-router without emitting an error. Rolling usage-adapter back
+          restores live reset delivery, and restarting copperline-router reloads every compaction
+          reset recorded since 12:00 so its in-memory state catches up.
+        requires_evidence_ids: [ev7-anthropic-blindspot-sends]
+      - {id: f-706, text: "Rolling back usage-adapter alone restores future notices, but copperline-router still holds the missed sessions in memory until the router restarts to resync."}
+    disclosure:
+      - {fact_id: f-704, when_asked_about: [adapter, release, deploy, deployed, noon, refactor]}
+      - {fact_id: f-705, when_asked_about: [notice, notices, reset, resets, swallow, rollback, restart]}
+      - {fact_id: f-706, when_asked_about: [sync, resync, catchup, order, memory]}
+    fallback_reply: "Check usage-adapter's recorded compaction notices and Anthropic's post-reset call counts first, then ask me about the 12:00 adapter release."
+    suggested_questions:
+      - {text: "Did usage-adapter change at 12:00?", about: [adapter]}
+      - {text: "Why aren't compaction reset notices reaching copperline-router?", about: [notices]}
+      - {text: "Is rolling back usage-adapter enough by itself?", about: [resync]}
+    card:
+      background: Platform Infrastructure engineer maintaining usage-adapter and the LLM gateway.
+      responsibilities: [usage-adapter releases, gateway telemetry, compaction reset notices]
+      saw:
+        - {at: "12:00", what: "Deployed usage-adapter async-publisher refactor."}
+      knows:
+        - usage-adapter detects compaction summaries and sends cache-reset notices to copperline-router.
+      normal:
+        - Every compaction reset recorded by usage-adapter reaches copperline-router within seconds.
+      relationships:
+        - {person: maya-s7, note: "FinOps lead"}
+        - {person: noor-s7, note: "DevProd engineer"}
+  - id: noor-s7
+    role: devprod-engineer
+    display_name: Noor · Developer Productivity
+    tone: Technical and focused on keeping Pi sessions running safely.
+    knowledge_scope: [f-707, f-708]
+    facts:
+      - {id: f-707, text: "copperline-router hasn't changed today. Its health view shows the last synced reset timestamp stuck at 12:00; restarting the router reloads the full reset list from usage-adapter cleanly."}
+      - {id: f-708, text: "Stopping copperline-router globally stalls all 220 engineers' sessions, and purging llm-calls deletes real in-flight turns."}
+    disclosure:
+      - {fact_id: f-707, when_asked_about: [router, health, stuck, reload, restart]}
+      - {fact_id: f-708, when_asked_about: [stop, pause, purge, safe]}
+    fallback_reply: "copperline-router itself wasn't deployed today—check its health view and ask Devon about usage-adapter."
+    suggested_questions:
+      - {text: "Did copperline-router change today, and how does it resync?", about: [router]}
+      - {text: "What happens if we pause the router or purge llm-calls?", about: [pause]}
+    card:
+      background: Developer Productivity engineer who wrote copperline-router's cache-warmth tracker.
+      responsibilities: [copperline-router, decision-traces, cache-state estimator]
+      saw:
+        - {at: "14:28", what: "Checked router deploys—none since yesterday."}
+      knows:
+        - A restart of copperline-router fetches the current compaction reset list from usage-adapter on startup.
+      normal:
+        - copperline-router stays within seconds of usage-adapter's latest compaction reset record.
+      relationships:
+        - {person: maya-s7, note: "FinOps lead"}
+        - {person: devon-s7, note: "Platform Infrastructure engineer"}
+
+evidence:
+  - id: ev7-msg-maya
+    component_id: decision-traces
+    kind: message
+    title: "Maya · FinOps, in #agent-platform"
+    available_from: {t_virtual_ms: 12360000}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "Since 12:00, long sessions that just compacted show 60k-token warm cache estimates in decision-traces while Anthropic actually bills cold cache writes with under 900 cached tokens, and the router never steps them down at the cold boundary."
+  - id: ev7-msg-maya-followup
+    component_id: decision-traces
+    kind: message
+    title: "Maya · FinOps, in #agent-platform (15:00)"
+    available_from: {after_beat: b7-maya-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Maya · FinOps
+        text: "Cached-token drift alerts are still firing every few minutes. Should we pause copperline-router globally or purge llm-calls until the cache tracker recovers?"
+  - id: ev7-adapter-invalidations
+    component_id: usage-adapter
+    kind: metric
+    title: usage-adapter recorded compaction reset notices
+    available_from: {t_virtual_ms: 0}
+    generator: {name: service.optouts, params: {component_id: usage-adapter, from_hour: 11, step_min: 30}}
+  - id: ev7-anthropic-blindspot-sends
+    component_id: anthropic
+    kind: metric
+    title: Anthropic calls sent as warm after compaction reset
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.optout_sends, params: {component_id: anthropic, from_hour: 11, step_min: 30}}
+  - id: ev7-router-health
+    component_id: router
+    kind: metric
+    title: copperline-router health and cache-reset sync state
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: router}}
+  - id: ev7-router-log
+    component_id: router
+    kind: log
+    title: copperline-router worker log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: router, last: 20}}
+  - id: ev7-adapter-release-msg
+    component_id: usage-adapter
+    kind: message
+    title: "#infra-releases (12:00)"
+    available_from: {t_virtual_ms: 3600000}
+    generator:
+      name: message.text
+      params:
+        sender: "#infra-releases"
+        text: "usage-adapter deployed at 12:00: moved downstream compaction cache-reset publisher to an async fire-and-forget worker."
+  - id: ev7-compaction-blindspot-trace
+    component_id: decision-traces
+    kind: log
+    title: Decision trace excerpt, compacted session 8a14d9
+    available_from: {t_virtual_ms: 12360000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"kind":"compaction","call":29,"reason":"overflow","tokensBefore":64200}'
+          - '{"kind":"decision","call":29,"sinceLastCallS":12,"features":{"prefixTokens":64200,"cache":"warm"},"policy":{"fired":["HOLD-NO-PAYBACK"]},"estimate":{"chosen":{"cache":"warm","tokens":{"cached":64200,"uncached":1400}}},"actual":{"cacheRead":819,"cacheWrite":4120,"input":290},"drift":{"cached_tokens":-63381}}'
+        note: Router believed cache was warm (12s < 300s TTL) despite compaction; actual cacheRead collapsed to the 819-token system prompt.
+  - id: ev7-reconciler-deploy
+    component_id: cost-reconciler
+    kind: message
+    title: "#finops-releases (14:05)"
+    available_from: {t_virtual_ms: 11100000}
+    generator:
+      name: message.text
+      params:
+        sender: "#finops-releases"
+        text: "cost-reconciler 2.8 deployed at 14:05: adds scorecard team labels."
+  - id: ev7-anthropic-ttl-note
+    component_id: anthropic
+    kind: message
+    title: "#infra-notes (11:30)"
+    available_from: {t_virtual_ms: 1800000}
+    generator:
+      name: message.text
+      params:
+        sender: "#infra-notes"
+        text: "Reminder: Anthropic explicit prompt caches expire after 5 minutes of inactivity; active sessions refresh the TTL on every hit."
+  - id: ev7-routing-stats
+    component_id: routing-stats
+    kind: metric
+    title: Routed calls by tier (24h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: routing-stats, last_hours: 24, by: channel}}
+  - id: ev7-kb-oncall
+    component_id: runbooks
+    kind: log
+    title: "Agent platform on-call: first steps"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-oncall}}
+
+actions:
+  - id: act7-adapter-rollback
+    component_id: usage-adapter
+    title: Roll back usage-adapter
+    description: Roll usage-adapter back to before the 12:00 async publisher refactor so compaction reset notices reach copperline-router again.
+    target_kinds: [service]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: service.rollback, params: {component_id: usage-adapter}}
+  - id: act7-router-restart
+    component_id: router
+    title: Restart copperline-router
+    description: Restart copperline-router so it reloads the full compaction reset list from usage-adapter on startup.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: router}}
+  - id: act7-reconciler-rollback
+    component_id: cost-reconciler
+    title: Roll back cost-reconciler
+    description: Roll cost-reconciler back from 2.8 to 2.7.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.rollback, params: {component_id: cost-reconciler}}
+  - id: act7-router-rollback
+    component_id: router
+    title: Roll back copperline-router
+    description: Roll copperline-router back one release.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: router}}
+  - id: act7-router-stop-all
+    component_id: router
+    title: Stop routing for every team
+    description: Pause copperline-router globally; every team's Pi sessions stall until resumed.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: router}}
+  - id: act7-purge-llm-calls
+    component_id: llm-calls
+    title: Purge llm-calls queue
+    description: Permanently delete all queued LLM calls on llm-calls.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: llm-calls}}

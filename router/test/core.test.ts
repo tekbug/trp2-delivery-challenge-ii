@@ -4,9 +4,10 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { breakEvenCalls, estimateCall, type PriceTable } from "../src/cost.ts";
+import { breakEvenCalls, estimateCall, isWarm, type PriceTable } from "../src/cost.ts";
 import type { Advice, Features } from "../src/engines/types.ts";
 import { applyPolicy, globToRegExp, loadPolicy } from "../src/policy.ts";
+import { newState } from "../src/state.ts";
 
 test("floor globs match nested paths and nothing else (regression: OBS-4)", () => {
 	const nested = globToRegExp("**/payments/**");
@@ -117,4 +118,14 @@ test("a step-down that pays back is allowed", () => {
 	const d = applyPolicy(policy, cheapAdvice, f({ cache: "cold" }), "x/frontier", all, () => true);
 	assert.equal(d.model, "x/fifth");
 	assert.equal(d.stay, false);
+});
+
+test("compaction invalidates cache warmth even inside the 5-minute TTL (OBS-6)", () => {
+	const s = newState("sess-compact");
+	const now = 1_700_000_012_000;
+	s.lastModel = "x/frontier";
+	s.lastCallEnd = now - 12_000; // 12s ago, well inside the 300s TTL
+	assert.equal(isWarm("x/frontier", s, now, prices), true);
+	s.compactedSinceLastCall = true;
+	assert.equal(isWarm("x/frontier", s, now, prices), false);
 });
