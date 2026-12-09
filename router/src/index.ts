@@ -205,9 +205,43 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	});
 	pi.on("turn_end", () => onTurnEnd(s));
 
-	pi.on("session_compact", (event) => {
+	pi.on("session_compact", (event, ctx) => {
 		s.compactedSinceLastCall = true; // a compaction rebuilds the prefix: treat it as a cache reset
-		trace.write({ kind: "compaction", session: s.sessionId, call: s.callIndex, reason: event.reason, tokensBefore: (event.compactionEntry as Rec)?.tokensBefore ?? null });
+		// The summary is an LLM call of its own that never reaches message_end, so its usage is only
+		// on the compaction entry. Count it, or the totals miss it: on local Flint (32K window) the
+		// summaries were 82% of a task's output tokens (eval/README.md, smoke-stock run).
+		// Routed sessions send the summary through route() with reason "direct"; that decision is still
+		// pending here, and names the model that wrote the summary. Pinned sessions use ctx.model.
+		const entry = (event.compactionEntry ?? {}) as Rec;
+		const u = entry.usage ?? {};
+		const direct = pending?.reason === "direct" ? pending : null;
+		const pinned = ctx.model && ctx.model.provider !== "router" ? keyOf(ctx.model) : undefined;
+		const id: string = direct?.decision?.model ?? pinned ?? s.lastModel ?? "unknown";
+		const now = Date.now();
+		const usage = {
+			model: id,
+			input: u.input ?? 0,
+			cacheRead: u.cacheRead ?? 0,
+			cacheWrite: u.cacheWrite ?? 0,
+			output: u.output ?? 0,
+			usd: u.cost?.total ?? 0,
+			latency_s: requestSentAt ? (now - requestSentAt) / 1000 : null,
+		};
+		if (direct) {
+			pending = null;
+			requestSentAt = null;
+		}
+		const t = s.perModel.get(id) ?? emptyTotals();
+		for (const tot of [t, s.totals]) {
+			tot.usd += usage.usd;
+			tot.input += usage.input;
+			tot.cacheRead += usage.cacheRead;
+			tot.cacheWrite += usage.cacheWrite;
+			tot.output += usage.output;
+			tot.calls += 1;
+		}
+		s.perModel.set(id, t);
+		trace.write({ kind: "compaction", session: s.sessionId, call: s.callIndex, reason: event.reason, tokensBefore: entry.tokensBefore ?? null, decision: direct?.decision ?? null, usage });
 	});
 
 	pi.on("cache_warming_decision", (event, ctx) => {
