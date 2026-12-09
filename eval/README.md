@@ -1,0 +1,221 @@
+# Evaluation setup: Harbor, local smoke tests, cloud probes
+
+How configurations A, B and Best are run on Harbor, how the setup was checked at no cost on local
+models before any paid call, and what those checks showed. Commands are run from the repo root.
+
+## Machine and versions
+
+| | |
+| --- | --- |
+| Machine | Apple M4 Pro, 24 GB, macOS (Darwin 27) |
+| Docker | Desktop 28.3.3; VM with 8.2 GB memory, 12 CPUs |
+| Harbor | 0.28.0 (PyPI `harbor`, Apache-2.0), installed with uv 0.13.13 on Python 3.13 |
+| Pi | `@earendil-works/pi-coding-agent` 1.8.0 (Harbor installs it in each task container) |
+| llama.cpp | 1.1.1 (Homebrew, build 12977), serving local Flint 1.1 |
+| Dataset | `swe-rebench/swe-rebench-leaderboard`: 860 Python tasks, prebuilt `linux/amd64` images |
+
+## One-time setup
+
+```bash
+python3 -m pip install --user uv                         # uv itself
+~/Library/Python/3.15/bin/uv tool install --python 3.13 "harbor==0.28.0"
+mkdir -p eval/datasets && cd eval/datasets && harbor dataset download swe-rebench/swe-rebench-leaderboard -o swe-rebench-leaderboard && cd -
+brew install llama.cpp                                    # local Flint (see below)
+```
+
+`eval/datasets/` (59 MB of task definitions) and `eval/jobs/` (raw Harbor output) are gitignored.
+
+**Pull each task image before its first run.** Harbor builds every task from a 5 GB `x86_64` image.
+The first smoke run failed after 33 s because Docker's build step timed out resolving
+`auth.docker.io`, although the host resolved it. Pulling the image beforehand avoids it:
+
+```bash
+docker pull --platform linux/amd64 swerebench/sweb.eval.x86_64.joke2k_1776_faker-2309:latest   # ~10 min, 5.07 GB
+```
+
+## Keys
+
+Provider keys live only in the gitignored `.env`. Two scripts read them by name from an allow-list
+(`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `GEMINI_API_KEY`); nothing else in
+`.env` (the Sim Hours token) reaches Pi:
+
+- `scripts/pi-dev.sh` runs Pi in the dev container, passing keys as `docker run -e NAME`;
+- `eval/harbor/run.sh` exports them for Harbor, which hands them to the task container.
+
+`.env` spells the OpenRouter key `OPEN_ROUTER_API_KEY`; both scripts map it to `OPENROUTER_API_KEY`,
+the name Pi reads. Found while setting this up: `.env` ends without a newline, so `read` dropped
+its last line and Pi never got the Anthropic key. Both loops now keep an unterminated last line.
+
+## Local Flint (no cost, no quota)
+
+Docker Model Runner's bundled llama.cpp (build `ac4cdde`) cannot load Flint 1.1 ("unknown model
+architecture: 'flint'"). Homebrew's llama.cpp can, from the GGUF Docker Model Runner already pulled:
+
+```bash
+scripts/llama-flint.sh          # 127.0.0.1:12435, 32K context; containers use host.docker.internal:12435
+scripts/llama-flint.sh stop
+```
+
+Measured with `eval/smoke/flint_speed.mjs` (a ~19.8K-token prompt, streamed, three calls):
+
+| Call | Time to first token | Prompt tokens | Cached | Throughput |
+| --- | --- | --- | --- | --- |
+| cold (after a 24 s model load) | 39.5 s | 19,825 | 0 | prefill 504 tok/s, decode 33.6 tok/s |
+| same prefix again | 0.23 s | 19,825 | 19,817 | decode 35 tok/s |
+
+Flint is a mixture-of-experts model (2.5B active of 39.8B), so a 2-bit build is usable on this
+machine. Its llama.cpp prompt cache reports cached tokens the OpenAI way
+(`usage.prompt_tokens_details.cached_tokens`), so the router reads it like a cloud provider's.
+
+## Configurations on Harbor
+
+```bash
+eval/harbor/run.sh <config> <task-dir | dataset> [job-name] [extra harbor args]
+```
+
+| Config | Agent | Model (`-m`) |
+| --- | --- | --- |
+| `smoke-stock` | Harbor's own `pi` agent, no router | local Flint through `--base-url` |
+| `smoke-routed` | `copperline_pi:CopperlinePi` | `router/auto` over `eval/smoke/policy.local.yaml` |
+| `A` | `CopperlinePi`, router observing | `anthropic/claude-haiku-5-5` |
+| `B` | `CopperlinePi`, router observing | `openrouter/recursive/flint-v1.1:free` |
+| `best` | `CopperlinePi` | `router/auto` over `router/policy.yaml` |
+
+`eval/harbor/copperline_pi.py` subclasses Harbor's Pi agent: it uploads the router (source, its one
+dependency `yaml`, policy, prices, and a `models.json` for local providers) into the task container,
+then starts Pi with `--extension` on the model `-m` names. A, B and Best therefore all run the same
+Pi with the same extension, and all leave the router's per-call records in
+`eval/jobs/<job>/<trial>/agent/copperline-traces/`, next to Harbor's own `trajectory.json`.
+
+Harbor notes:
+
+- Each task asks for 8 GB; the VM has 8.2 GB, so `run.sh` passes `--override-memory-mb 4096`.
+- Harbor's network policy for these tasks is public: `--allow-agent-host` is ignored (it says so),
+  and the container reaches `host.docker.internal` without it.
+- The task image is `amd64`, emulated on Apple Silicon: building it and installing Node and Pi in it
+  takes minutes before the agent starts.
+
+## Smoke and probe results (2026-12-10)
+
+### Pi with the router, local pool
+
+`router/auto` over the local smoke pool, in the dev container (one prompt, one tool call):
+
+| Call | Served by | Prompt | Cached | Output | Latency |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `llama/flint-v1.1` | 603 | 0 | 34 | 29.2 s (cold load) |
+| 1 | `llama/flint-v1.1` | 642 | 636 | 2 | 1.4 s |
+
+The router loaded, routed both calls to tier 1 (the rules engine's start tier), priced them in
+seconds (no money on either model) and wrote its receipt. No switch was due, so none was made.
+
+### Cloud pool through Pi (`eval/smoke/cloud_probes.sh`)
+
+One session per model: a tool call, its follow-up, then a second prompt. Records are in
+`eval/smoke/observations/<probe>/`.
+
+| Model | Call | Prompt | Cached | Cache write | Output | Cost | Latency |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Flint 1.1 free (OpenRouter) | 0 | 630 | 0 | – | 25 | $0 | 4.6 s |
+| | 1 | 661 | 640 | – | 2 | $0 | 1.0 s |
+| | 2 | 671 | 640 | – | 2 | $0 | 1.5 s |
+| Muse Ember 1.1 free (OpenRouter) | 0 | 953 | 116 | – | 82 | $0 | 3.6 s |
+| | 1 | 1,057 | 884 | – | 17 | $0 | 1.4 s |
+| | 2 | 1,088 | 1,012 | – | 26 | $0 | 2.7 s |
+| Claude Haiku 5.5 (Anthropic) | 0 | 1,292 | 0 | 1,288 | 74 | $0.000198 | 4.2 s |
+| | 1 | 1,376 | 1,288 | 86 | 3 | $0.000025 | 1.1 s |
+| | 2 | 1,392 | 1,374 | 14 | 3 | $0.000017 | 1.0 s |
+
+What this settles:
+
+- **All three models report cached tokens to Pi**, so the router can measure cache hits on every
+  tier. The free OpenRouter models cache implicitly (no marker, no write charge); Haiku caches
+  explicitly, on the markers Pi places.
+- **Pi's Haiku prices match ours.** Call 0: 4 × $0.10 + 1,288 × $0.125 + 74 × $0.50 per million
+  = $0.000198, as Pi reported. Pi's system prompt and one tool definition already exceed Haiku
+  5.5's 512-token cache minimum, so even a task's first call writes the cache.
+- **Muse Ember read 116 cached tokens on its very first call.** The provider seems to cache a common
+  prefix across requests. A first call is therefore not always cold there; the router's cold-cache
+  estimate for this model is a ceiling, not a point.
+- **The free quota counter did not move.** `free_model_daily_requests` read `used: 0` both before and
+  after six free requests (`observations/openrouter_key_*.json.txt`). Either it lags or these calls
+  are not counted. Until we know, the plan keeps budgeting every free request against the quota.
+- **The OpenRouter key's own credit limit is $100** (`limit: 100`). Before buying credit, lower it to
+  $8 in OpenRouter's key settings, as the plan says, so a runaway loop cannot run the balance negative.
+
+Spend so far: $0.00024 on Anthropic; $0 on OpenRouter.
+
+### Harbor run 1: stock Pi on local Flint (`smoke-stock`)
+
+Task `joke2k__faker-2309` (Faker's CLI ignores `-i` provider modules). Harbor's own Pi agent, local
+Flint through `--base-url`, 32K context, no router. Evidence: `eval/smoke/harbor/smoke-stock-local-flint/`
+(Harbor's `result.json`, the Pi session, the verifier's report, and `summary.json`).
+
+| | |
+|---|---|
+| Reward | **1.0** (the verifier's tests pass) |
+| Exception | `AgentTimeoutError` at 3,000 s: Pi's own run of the full test suite passed at about 33 min (1,966 passed); it kept checking until the limit, and Harbor still ran the verifier |
+| Time | environment build 279 s, agent setup (Node and Pi, emulated) 185 s, agent 3,000 s, verifier 6 s |
+| Calls | 78 task calls + 16 compaction summaries; all 78 tool calls were `bash` |
+| Prompt tokens | 1,661,850, of which 1,220,083 (73%) read from cache |
+| Output tokens | 61,569, of which 50,576 (82%) were compaction summaries |
+
+Harbor's totals and the Pi session agree exactly once compactions are counted: the session's
+assistant messages hold 1,607,081 prompt and 10,993 output tokens, and the 16 compaction entries hold
+the other 54,769 and 50,576.
+
+**Compaction, not the task, took most of the run.** With a 32K window, Pi compacted every ~2.5 min
+(at 23–28K tokens). Each summary was ~3.2K tokens of Flint output (it reasons before it summarises),
+and the call after each one started with a cold cache: 15 cold calls carried 94% of all uncached
+prompt tokens. Writing summaries took ~19 min and refilling the cache after them ~14 min, about 33 of
+the 48 minutes. Two consequences for the router:
+
+1. **Its totals missed the summaries.** It recorded calls at `message_end`, which a compaction's own
+   LLM call never reaches; on this run that is 82% of output tokens. Fixed: the `session_compact`
+   handler now records the compaction entry's `usage` and adds it to the totals. In a routed session
+   the summary passes through `route()` with reason `direct`, so the record also names the model that
+   wrote it (`DIRECT-CHEAPEST`). Checked in the dev container with an early compaction threshold:
+   the summary (2,257 in, 226 out, on qwen3-0.6b) now appears in the records and the receipt.
+2. **On a small window, the cost is the summary, not the refill.** The router prices a switch by
+   the cache it loses; here the larger cost is compactions the window forces. That is the case for
+   keeping long tasks off a 32K local tier, and for counting summaries in every estimate.
+
+**Memory on this machine.** With Flint's server (9.5 GB), Docker's VM (8.1 GB) and Docker Model
+Runner's qwen3-0.6b (3.7 GB) resident at once, macOS had 13% free and paged heavily; Flint calls that
+normally take ~1.4 s took 20–62 s. Local tiers here are for smoke tests, one model at a time.
+
+### Harbor run 2: our router inside Harbor (`smoke-routed`)
+
+Same task, `copperline_pi:CopperlinePi` on `router/auto` over the local smoke pool, capped at 12 turns
+(`--ak max_turns=12`) because this run checks the plumbing, not the score. Evidence:
+`eval/smoke/harbor/smoke-routed-local/` (including the router's records in `copperline-traces/`).
+
+| | |
+|---|---|
+| Reward | 0.0 (expected: 12 turns is not enough for this task) |
+| Time | environment 4 s (image cached from run 1), agent setup 140 s, agent 50 s, verifier 3 s |
+| Router | loaded in the task container (`session_start`: policy `0.1.0-smoke`, engine `rules`, model `router/auto`), routed all 13 calls, wrote its records and receipt where Harbor collects them |
+| Accounting | router totals = Harbor totals: 43,784 prompt tokens, 38,464 cached (87.8%), 1,533 output |
+
+What the records show, to tune before the held-out runs:
+
+- **Exploration reads as no progress.** `turns_without_progress` counts up from the first turn,
+  because only a passing test or a successful edit resets it, and the first turns of a SWE task are
+  reading code. The engine advised tier 3 from turn 4 and `UP-NO-PROGRESS` fired on every call from
+  turn 5. Here tier 1 was already the top, so nothing changed; with the real pool, nearly every
+  task would step up to Haiku within five turns, and Best would cost about what A does. The counter
+  should not start before the first edit or test run, or reading new files should count as progress.
+- **Seconds estimates are rough.** Estimated vs actual latency per call ranged from 17.6 s vs 4.5 s
+  to 0.8 s vs 20.4 s. They use the previous call's output length as the next call's, and this
+  machine's paging adds noise. Dollar estimates matter more on the cloud pool, and tuning will
+  measure both.
+
+## Commands for these runs
+
+```bash
+scripts/llama-flint.sh
+eval/harbor/run.sh smoke-stock  eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 smoke-stock-local-flint
+eval/harbor/run.sh smoke-routed eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 smoke-routed-local --ak max_turns=12
+python3 eval/harbor/summarize_job.py eval/jobs/smoke-routed-local
+eval/smoke/cloud_probes.sh
+```

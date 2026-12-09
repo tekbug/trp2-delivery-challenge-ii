@@ -1,0 +1,24 @@
+[
+  {
+    "trial": "joke2k__faker-2309__T9aMYzn",
+    "task": "swe-rebench/joke2k__faker-2309",
+    "model": "flint-v1.1",
+    "reward": {
+      "reward": 1.0
+    },
+    "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+    "seconds": {
+      "environment_setup": 279.49787,
+      "agent_setup": 185.491269,
+      "agent": 3000.174544,
+      "verifier": 6.066193
+    },
+    "harbor_tokens": {
+      "input": 1661850,
+      "cached": 1220083,
+      "output": 61569,
+      "usd": null
+    },
+    "router": null
+  }
+]

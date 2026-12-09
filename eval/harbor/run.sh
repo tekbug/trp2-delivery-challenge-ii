@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run one configuration on Harbor 0.28.0. Raw job output goes to eval/jobs/<job-name>/ (gitignored);
+# curated results are copied to runs/ by the results scripts.
+#
+#   eval/harbor/run.sh <config> <task-dir | dataset> [job-name] [extra harbor args...]
+#
+# configs (all run Pi 1.8.0; all but smoke-stock load the copperline router):
+#   smoke-stock    Harbor's own Pi agent on local Flint (llama-server), no router. Checks Harbor alone.
+#   smoke-routed   router/auto over the local pool (qwen3-0.6b tier 0, Flint tier 1). No cost, no quota.
+#   A              pinned to anthropic/claude-haiku-5-5, router observing
+#   B              pinned to openrouter/recursive/flint-v1.1:free, router observing
+#   best           router/auto with router/policy.yaml
+#
+# Local configs need scripts/llama-flint.sh running (and Docker Model Runner for qwen3-0.6b).
+# Keys come from .env by name, only those listed below; values never appear on a command line.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+export PATH="$HOME/.local/bin:$PATH"
+CONFIG="${1:?config: smoke-stock | smoke-routed | A | B | best}"
+TASKS="${2:?task directory or dataset}"
+JOB="${3:-$CONFIG-$(date -u +%Y%m%dT%H%M%SZ)}"
+shift $(( $# < 3 ? $# : 3 ))
+
+if [ -f .env ]; then
+	while IFS="=" read -r k v || [ -n "$k" ]; do
+		v="${v%$'\r'}"
+		[ "$k" = OPEN_ROUTER_API_KEY ] && k=OPENROUTER_API_KEY
+		case "$k" in ANTHROPIC_API_KEY|OPENROUTER_API_KEY|OPENCODE_API_KEY|GEMINI_API_KEY)
+			[ -n "$v" ] && export "$k=$v" ;;
+		esac
+	done < .env
+fi
+
+if [ -d "$TASKS" ]; then src=(-p "$TASKS"); else src=(-d "$TASKS"); fi
+# Each SWE-rebench task asks for 8 GB; Docker's VM here has 8 GB in all, so give each trial 4 GB.
+common=(--override-memory-mb 4096 -n 1 -o eval/jobs --job-name "$JOB" -y)
+ours=(-a copperline_pi:CopperlinePi --ak version=1.8.0)
+export PYTHONPATH="$ROOT/eval/harbor${PYTHONPATH:+:$PYTHONPATH}"
+
+case "$CONFIG" in
+smoke-stock)
+	export LOCAL_LLM_KEY=local-no-key
+	exec harbor run "${src[@]}" -a pi -m openai/flint-v1.1 \
+		--base-url http://host.docker.internal:12435/v1 --api-key-name LOCAL_LLM_KEY --api-format openai_chat_completions \
+		--ak version=1.8.0 --ak context_window=32768 --ak max_output_tokens=8192 "${common[@]}" "$@" ;;
+smoke-routed)
+	export COPPERLINE_POLICY=eval/smoke/policy.local.yaml COPPERLINE_PRICES=eval/smoke/prices.local.json \
+		COPPERLINE_MODELS=eval/smoke/models.local.json
+	exec harbor run "${src[@]}" "${ours[@]}" -m router/auto "${common[@]}" "$@" ;;
+A)
+	exec harbor run "${src[@]}" "${ours[@]}" -m anthropic/claude-haiku-5-5 "${common[@]}" "$@" ;;
+B)
+	exec harbor run "${src[@]}" "${ours[@]}" -m openrouter/recursive/flint-v1.1:free "${common[@]}" "$@" ;;
+best)
+	exec harbor run "${src[@]}" "${ours[@]}" -m router/auto "${common[@]}" "$@" ;;
+*)
+	echo "unknown config $CONFIG" >&2; exit 2 ;;
+esac

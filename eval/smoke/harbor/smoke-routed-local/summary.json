@@ -1,0 +1,46 @@
+[
+  {
+    "trial": "joke2k__faker-2309__FEADKoe",
+    "task": "swe-rebench/joke2k__faker-2309",
+    "model": "router/auto",
+    "reward": {
+      "reward": 0.0
+    },
+    "exception": null,
+    "seconds": {
+      "environment_setup": 4.470263,
+      "agent_setup": 140.375857,
+      "agent": 49.709467,
+      "verifier": 3.059078
+    },
+    "harbor_tokens": {
+      "input": 43784,
+      "cached": 38464,
+      "output": 1533,
+      "usd": null
+    },
+    "router": {
+      "calls": 13,
+      "per_model": {
+        "llama/flint-v1.1": {
+          "calls": 13,
+          "input": 5320,
+          "cacheRead": 38464,
+          "cacheWrite": 0,
+          "output": 1533,
+          "usd": 0.0
+        }
+      },
+      "switches": 0,
+      "compactions": 0,
+      "prompt_tokens": 43784,
+      "cached_tokens": 38464,
+      "cache_hit_rate": 0.8784944271880138,
+      "output_tokens": 1533,
+      "usd": 0.0,
+      "rules_fired": {
+        "UP-NO-PROGRESS": 8
+      }
+    }
+  }
+]
