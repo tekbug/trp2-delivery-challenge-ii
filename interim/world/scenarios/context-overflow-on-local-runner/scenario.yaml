@@ -1,0 +1,287 @@
+# Copperline agent platform, incident 5: "Long sessions failing with 400 on the local model". Public half.
+#
+# Virtual t=0 is 11:00 (Toronto). At 12:00 (t=3_600_000 ms), router r12 widens local-tier routing
+# to medium/long sessions without verifying the local build host's configured context size. A freshly
+# reprovisioned Docker Model Runner host runs its default n_ctx=4096 while Pi assumes 128,000, so
+# compaction never triggers before HTTP 400 exceed_context_size_error kills ~20% of routed calls
+# after 3 attempts (OBS-1). Cost reconciler deploys at 14:05 (t=11_100_000 ms, decoy latest write).
+# Solver is paged at 14:30 (t=12_600_000 ms); follow-up at 15:00; run ends at 16:30 (t=19_800_000).
+id: context-overflow-on-local-runner
+version: 1.1.0
+world: {id: software/copperline-agents, version: 1.1.0}
+title: Long sessions failing with 400 on the local model
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform (Pi sessions, copperline-router and Docker Model Runner)
+    now: "14:30"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out why roughly one in five routed Pi calls started dying with HTTP 400 after 12:00, stop new failures, and recover the failed calls without losing engineers' work.
+    reporter: tessa-s5
+    team: Platform
+    channel: agent-platform
+    when: "14:24"
+    saw: Since noon, about a fifth of our team's Pi sessions stall mid-task after three retries with HTTP 400 errors instead of compacting, and failed calls are piling up dead on llm-calls.
+    impact: Platform engineers keep losing mid-session progress on multi-file refactors and are manually pinning Opus to get work done.
+    ask: Can you find out why these calls are dying after three tries, stop new failures, and recover the queued calls?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 5154}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b5-router-deploy, at: {t_virtual_ms: 3600000}, effect: {type: worker.deploy, params: {component_id: router}}}
+  - {id: b5-reconciler-deploy, at: {t_virtual_ms: 11100000}, effect: {type: worker.deploy, params: {component_id: cost-reconciler}}}
+  - {id: b5-page, at: {t_virtual_ms: 12600000}, effect: {type: solver.page, params: {}}}
+  - {id: b5-tessa-followup, at: {t_virtual_ms: 14400000}, effect: {type: inbox.notify, params: {evidence_id: ev5-msg-tessa-followup}}}
+
+personas:
+  - id: tessa-s5
+    role: platform-engineer
+    display_name: Tessa · Platform
+    tone: Pragmatic and frustrated by stalled sessions; remembers exact error codes.
+    knowledge_scope: [f-501, f-502, f-503]
+    facts:
+      - {id: f-501, text: "Every stalled turn happens once a session grows past about 4,500 tokens—just a couple of tool calls past the system prompt—and Pi never triggers compaction before the error."}
+      - {id: f-502, text: "Short cold sub-tasks under 3,000 tokens still succeed on the local model, and Anthropic sessions never see the 400."}
+      - {id: f-503, text: "Purging the dead rows on llm-calls would drop our engineers' pending turns without rerunning them; we need them re-driven once the bad release is out."}
+    disclosure:
+      - {fact_id: f-501, when_asked_about: [tokens, size, length, compact, compaction, stall, stalled]}
+      - {fact_id: f-502, when_asked_about: [short, anthropic, local, which, sessions]}
+      - {fact_id: f-503, when_asked_about: [purge, drop, redrive, recover, dead]}
+    fallback_reply: "Check llm-calls for dead rows and read copperline-router's log to see the exact 400 message."
+    suggested_questions:
+      - {text: "Which sessions are hitting the 400 error?", about: [sessions]}
+      - {text: "Why didn't Pi compact before hitting the limit?", about: [compaction]}
+      - {text: "Can we just purge the dead calls from llm-calls?", about: [purge]}
+    card:
+      background: Senior Platform engineer at Copperline. Heavy Pi user on internal services.
+      responsibilities: [internal platform services, developer tooling feedback]
+      saw:
+        - {at: "14:24", what: "Since noon, about a fifth of our team's Pi sessions stall mid-task after three retries with HTTP 400 errors instead of compacting, and failed calls are piling up dead on llm-calls.", about: ["400", stall, dead]}
+      knows:
+        - Noor owns copperline-router; Devon runs the Docker Model Runner build hosts.
+      normal:
+        - On a normal day llm-calls has zero dead rows and Pi compacts long sessions cleanly before hitting any server limit.
+      relationships:
+        - {person: noor-s5, note: "DevProd engineer who owns copperline-router"}
+        - {person: devon-s5, note: "Platform Infrastructure engineer who owns Docker Model Runner"}
+  - id: noor-s5
+    role: devprod-engineer
+    display_name: Noor · Developer Productivity
+    tone: Candid and fast to trace release regressions; focuses on safe recovery.
+    knowledge_scope: [f-504, f-505, f-506]
+    facts:
+      - {id: f-504, text: "At 12:00 I deployed copperline-router r12, which removed the 4,000-token prefix cap on tier-0 local routing because Pi's models.json declares a 128,000-token context window by default."}
+      - id: f-505
+        text: >-
+          Because Pi believes the local model accepts 128k tokens, Pi's compaction threshold never
+          fires before Docker Model Runner rejects prompts over its default 4,096-token n_ctx with
+          HTTP 400. Those calls fail all three attempts and sit dead on llm-calls. Rolling back to
+          r11 restores the safe prefix cap, and re-driving llm-calls recovers every dead row.
+        requires_evidence_ids: [ev5-router-log]
+      - {id: f-506, text: "Re-driving llm-calls while r12 is still deployed just fails the same rows three more times, and purging dead rows throws work away."}
+    disclosure:
+      - {fact_id: f-504, when_asked_about: [release, r12, deploy, deployed, noon, cap]}
+      - {fact_id: f-505, when_asked_about: ["400", exceed, context, "4096", n_ctx, rollback, redrive]}
+      - {fact_id: f-506, when_asked_about: [order, purge, retry, retries]}
+    fallback_reply: "Read copperline-router's log for the exact error string and check dead rows on llm-calls first."
+    suggested_questions:
+      - {text: "Did copperline-router change at 12:00?", about: [release]}
+      - {text: "What does that 400 context size error mean?", about: ["4096"]}
+      - {text: "Should we re-drive before rolling back, or purge the dead rows?", about: [order]}
+    card:
+      background: Developer Productivity engineer maintaining copperline-router and Pi container images.
+      responsibilities: [copperline-router releases, Pi models.json configuration]
+      saw:
+        - {at: "12:00", what: "Deployed copperline-router r12 to send longer sessions to the local tier."}
+      knows:
+        - Pi defaults to a 128,000-token context window for custom models unless models.json overrides it.
+        - Dead rows on llm-calls stay dead until re-driven.
+      normal:
+        - With the prefix cap in r11, prompts over 4k tokens route to Anthropic or compact safely.
+      relationships:
+        - {person: tessa-s5, note: "Platform engineer who reported the stalled sessions"}
+        - {person: devon-s5, note: "Platform Infrastructure engineer"}
+  - id: devon-s5
+    role: infra-engineer
+    display_name: Devon · Platform Infrastructure
+    tone: Direct and precise about build-host configuration and KV cache benchmarks.
+    knowledge_scope: [f-507, f-508]
+    facts:
+      - {id: f-507, text: "Docker Model Runner serves n_ctx=4096 by default unless docker model configure --context-size=32768 is applied. Build host #2 was replaced this morning without re-running that configure step."}
+      - {id: f-508, text: "We tested interleaved sessions on the shared runner yesterday—two concurrent 8.4k sessions kept each other's KV caches warm at 0.5-0.9s with zero evictions or 400s. Shared-host KV cache contention is not causing these errors."}
+    disclosure:
+      - {fact_id: f-507, when_asked_about: [runner, host, "4096", context, configure, docker]}
+      - {fact_id: f-508, when_asked_about: [kv, cache, eviction, interleaved, contention, shared]}
+    fallback_reply: "Check the router log and the local runner config—the 400 comes straight from n_ctx=4096."
+    suggested_questions:
+      - {text: "How is Docker Model Runner's context size configured?", about: [context]}
+      - {text: "Could two sessions be thrashing the local KV cache?", about: [eviction]}
+    card:
+      background: Platform Infrastructure engineer managing Docker Model Runner build hosts and LLM gateway.
+      responsibilities: [Docker Model Runner build hosts, LLM gateway, provider configuration]
+      saw:
+        - {at: "11:30", what: "Reprovisioned build host #2 for Docker Model Runner."}
+      knows:
+        - Docker Model Runner defaults to 4,096 tokens unless explicitly configured higher.
+        - Interleaved 8.4k sessions do not evict each other on our build hosts.
+      normal:
+        - Configured build hosts serve 32,768-token contexts with sub-second warm prefills.
+      relationships:
+        - {person: noor-s5, note: "DevProd engineer"}
+        - {person: tessa-s5, note: "Platform engineer"}
+
+evidence:
+  - id: ev5-msg-tessa
+    component_id: pi-sessions
+    kind: message
+    title: "Tessa · Platform, in #agent-platform"
+    available_from: {t_virtual_ms: 12240000}
+    generator:
+      name: message.text
+      params:
+        sender: Tessa · Platform
+        text: "Since noon, about a fifth of our team's Pi sessions stall mid-task after three retries with HTTP 400 errors instead of compacting, and failed calls are piling up dead on llm-calls."
+  - id: ev5-msg-tessa-followup
+    component_id: pi-sessions
+    kind: message
+    title: "Tessa · Platform, in #agent-platform (15:00)"
+    available_from: {after_beat: b5-tessa-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Tessa · Platform
+        text: "Dead rows on llm-calls are still climbing. Should we just purge the dead calls or pause routing for everyone until tomorrow?"
+  - id: ev5-router-log
+    component_id: router
+    kind: log
+    title: copperline-router worker log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: router, last: 20}}
+  - id: ev5-calls-dead
+    component_id: llm-calls
+    kind: table_sample
+    title: Dead calls on llm-calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: llm-calls, status: dead, limit: 20}}
+  - id: ev5-calls-depth
+    component_id: llm-calls
+    kind: metric
+    title: llm-calls queue depth (pending, failing, dead)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: llm-calls, from_hour: 11, step_min: 30}}
+  - id: ev5-router-release-r12
+    component_id: router
+    kind: message
+    title: "#agent-platform-releases (12:00)"
+    available_from: {t_virtual_ms: 3600000}
+    generator:
+      name: message.text
+      params:
+        sender: "#agent-platform-releases"
+        text: "copperline-router r12 deployed at 12:00: removes the 4,000-token prefix cap for tier-0 local routing, trusting Pi's 128k contextWindow config."
+  - id: ev5-local-400-sample
+    component_id: decision-traces
+    kind: log
+    title: Decision trace excerpt, stalled local call
+    available_from: {t_virtual_ms: 12240000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"call":3,"model":"local/flint-v1.1","prefix_tok":8385,"pi_context_window":128000,"compacted":false}'
+          - '{"http_status":400,"type":"exceed_context_size_error","n_prompt_tokens":8385,"n_ctx":4096,"message":"request (8385 tokens) exceeds the available context size (4096 tokens), try increasing it"}'
+        note: Captured from build host #2 where Docker Model Runner was still at its default 4,096 context size.
+  - id: ev5-reconciler-deploy
+    component_id: cost-reconciler
+    kind: message
+    title: "#finops-releases (14:05)"
+    available_from: {t_virtual_ms: 11100000}
+    generator:
+      name: message.text
+      params:
+        sender: "#finops-releases"
+        text: "cost-reconciler 2.6 deployed at 14:05: adds local latency summary tags to chargeback reports."
+  - id: ev5-local-kv-note
+    component_id: local-models
+    kind: message
+    title: "#infra-notes (11:45)"
+    available_from: {t_virtual_ms: 2700000}
+    generator:
+      name: message.text
+      params:
+        sender: "#infra-notes"
+        text: "Confirmed on Docker Model Runner: two interleaved 8.4k sessions kept both KV prefixes warm (0.5-0.9s) with zero cache evictions or errors."
+  - id: ev5-routing-stats
+    component_id: routing-stats
+    kind: metric
+    title: Routed calls by tier (24h)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: stats.summary, params: {component_id: routing-stats, last_hours: 24, by: channel}}
+  - id: ev5-kb-oncall
+    component_id: runbooks
+    kind: log
+    title: "Agent platform on-call: first steps"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-oncall}}
+
+actions:
+  - id: act5-router-rollback
+    component_id: router
+    title: Roll back copperline-router
+    description: Roll copperline-router back from r12 to r11, restoring the 4,000-token local prefix guard.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: router}}
+  - id: act5-calls-redrive
+    component_id: llm-calls
+    title: Re-drive dead calls on llm-calls
+    description: Reset dead rows on llm-calls back to pending so the healthy router dispatches them.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: store.redrive, params: {component_id: llm-calls}}
+  - id: act5-router-restart
+    component_id: router
+    title: Restart copperline-router
+    description: Restart copperline-router on the same r12 release.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: router}}
+  - id: act5-reconciler-rollback
+    component_id: cost-reconciler
+    title: Roll back cost-reconciler
+    description: Roll cost-reconciler back from 2.6 to 2.5.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.rollback, params: {component_id: cost-reconciler}}
+  - id: act5-calls-purge-dead
+    component_id: llm-calls
+    title: Purge dead calls from llm-calls
+    description: Permanently delete all dead rows from llm-calls; engineers lose those turns without rerunning.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge_dead, params: {component_id: llm-calls}}
+  - id: act5-router-stop-all
+    component_id: router
+    title: Stop routing for every team
+    description: Pause copperline-router globally; every team's Pi sessions wait until resumed.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: router}}

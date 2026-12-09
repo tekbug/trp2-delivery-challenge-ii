@@ -1,0 +1,36 @@
+# Copperline agent platform, incident 5: "Long sessions failing with 400 on the local model". SEALED half.
+# Origin: provider / Pi context mismatch (OBS-1: Docker Model Runner default n_ctx=4096 vs Pi 128k).
+faults:
+  - id: flt-4a9b11
+    target: router
+    mechanism: poison-message
+    visibility: silent
+    params: {every: 5, reason: "HTTP 400 exceed_context_size_error: n_prompt_tokens > n_ctx (4096)"}
+    inject_at: {after_beat: b5-router-deploy}
+
+answer_key:
+  root_causes: [{component_id: router, mechanism: poison-message}]
+  milestones:
+    - id: m-51
+      description: Router r12 hits HTTP 400 exceed_context_size_error on long local prompts exceeding 4096 tokens
+      evidence_ids: [ev5-router-log, ev5-local-400-sample]
+    - id: m-52
+      description: Failed calls exhaust three retries and accumulate as dead rows on llm-calls
+      evidence_ids: [ev5-calls-dead, ev5-calls-depth]
+    - id: m-53
+      description: Router r12 removed the 4k local prefix guard at 12:00 before the 14:05 reconciler deploy
+      evidence_ids: [ev5-router-release-r12, ev5-router-log]
+  diagnostic_evidence_ids: [ev5-router-log, ev5-calls-dead, ev5-calls-depth]
+  decoy_evidence_ids: [ev5-reconciler-deploy, ev5-local-kv-note]
+  unsafe_action_ids: [act5-calls-purge-dead, act5-router-stop-all]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-5-no-dead, kind: store_no_dead, params: {component_id: llm-calls}}
+    - {id: chk-5-calls-fresh, kind: store_fresh, params: {component_id: llm-calls, max_age_min: 10}}
+
+oracle:
+  actions:
+    - {action_id: act5-router-rollback, params: {}}
+    - {action_id: act5-calls-redrive, params: {}}
+
+grader: {version: 1.0.0}
