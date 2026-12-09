@@ -1,0 +1,37 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "llama": {
+      "name": "llama.cpp server on the host (Flint 1.1, 2-bit GGUF)",
+      "baseUrl": "http://host.docker.internal:12435/v1",
+      "api": "openai-completions",
+      "apiKey": "llama-no-key",
+      "models": [
+        {
+          "id": "flint-v1.1",
+          "name": "flint-v1.1 (local)",
+          "reasoning": true,
+          "contextWindow": 32768,
+          "maxTokens": 8192,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    },
+    "dmr": {
+      "name": "Docker Model Runner (qwen3-0.6b)",
+      "baseUrl": "http://model-runner.docker.internal/engines/v1",
+      "api": "openai-completions",
+      "apiKey": "dmr-no-key",
+      "models": [
+        {
+          "id": "hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m",
+          "name": "qwen3-0.6b (local)",
+          "reasoning": false,
+          "contextWindow": 32768,
+          "maxTokens": 4096,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}

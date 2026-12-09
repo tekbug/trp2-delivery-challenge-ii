@@ -1,0 +1,5 @@
+Copperline router receipt  (policy 0.1.0, engine rules, session 01a25cc3-134f-74e8-8f95-df7131d33e6f)
+  openrouter/meta/muse-ember-1.1:free: 3 calls, $0.0000, 2012 cached / 1086 uncached input, 125 output
+  total: 3 calls, $0.0000, 0 switches
+  cache hit rate: 64.9% of prompt tokens read from cache
+  ESTIMATE, staying on local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs (configuration A's model): $0.0000 (same tokens re-priced; a pinned run would differ)

@@ -1,0 +1,17 @@
+{
+  "_comment": "Smoke-test price table: two local models, no money, so the router prices switches in seconds. Latency is measured on this machine (M4 Pro, 24 GB); see eval/README.md.",
+  "models": {
+    "llama/flint-v1.1": {
+      "usd": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "cache": { "kind": "kv-prefix", "ttl_s": null, "note": "llama.cpp prompt cache (cache_n); 19,817 of 19,825 prompt tokens reused on a repeated prefix" },
+      "latency": { "prefill_tps": 504, "decode_tps": 35, "load_s": 24 },
+      "source": "llama-server 1.1.1 (Homebrew build 12977) on the host, measured 2026-12-10 by eval/smoke/flint_speed.mjs"
+    },
+    "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+      "usd": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "cache": { "kind": "kv-prefix", "ttl_s": null },
+      "latency": { "prefill_tps": 2063, "decode_tps": 300, "load_s": 2.0 },
+      "source": "Docker Model Runner, measured 2026-12-08 by probes/p1_kv_cache.mjs (interim/observations/p1b_kv_cache_ctx32k.jsonl)"
+    }
+  }
+}

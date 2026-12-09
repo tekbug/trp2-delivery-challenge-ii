@@ -19,8 +19,11 @@ args=()
 # Pass allowed keys by name (-e KEY): docker reads the value from this environment, so no value
 # appears on the command line, and nothing else from .env is exported.
 if [ -f "$ROOT/.env" ]; then
-	while IFS="=" read -r k v; do
-		case "$k" in ANTHROPIC_API_KEY|GEMINI_API_KEY|LOCAL_BASE_URL)
+	# `|| [ -n "$k" ]` keeps a last line that has no newline; the CR strip handles a Windows-edited file.
+	while IFS="=" read -r k v || [ -n "$k" ]; do
+		v="${v%$'\r'}"
+		[ "$k" = OPEN_ROUTER_API_KEY ] && k=OPENROUTER_API_KEY # .env spelling -> the name Pi reads
+		case "$k" in ANTHROPIC_API_KEY|OPENROUTER_API_KEY|OPENCODE_API_KEY|GEMINI_API_KEY|LOCAL_BASE_URL)
 			[ -n "$v" ] && export "$k=$v" && args+=(-e "$k") ;;
 		esac
 	done < "$ROOT/.env"

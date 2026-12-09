@@ -1,0 +1,1 @@
+OpenRouter key after: {"limit": 100, "limit_remaining": 100, "usage": 0, "usage_daily": 0, "is_free_tier": true, "free_model_daily_requests": {"used": 0, "limit": 50, "remaining": 50}}

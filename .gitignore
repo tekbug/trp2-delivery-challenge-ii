@@ -15,3 +15,7 @@ node_modules/
 .venv/
 dist/
 __pycache__/
+
+# Harbor: downloaded task definitions and raw job output (curated runs go to runs/)
+eval/datasets/
+eval/jobs/
