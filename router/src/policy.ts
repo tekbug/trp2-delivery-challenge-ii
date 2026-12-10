@@ -22,7 +22,6 @@ export interface Policy {
 	version: string;
 	models: { id: string; tier: number; note?: string }[];
 	when_routing_is_off: string;
-	limits: { cost_ceiling_per_task_usd: number; latency_target_per_call_s: number };
 	floors: Floor[];
 	step_up: Rule[];
 	step_down: Rule[];
@@ -160,7 +159,7 @@ export function applyPolicy(
 	}
 
 	// Effort. Changing a model drops its cache and its thinking; on models that take a per-message
-	// effort marker (Haiku 5.5 in Pi 1.8) changing effort keeps both (eval/smoke/observations/haiku_effort).
+	// effort marker (Sonnet 5.5 and Haiku 5.5 in Pi 1.8) changing effort keeps both (eval/smoke/observations/haiku_effort).
 	// So a step-up signal on the strongest model raises effort instead, and effort returns to the
 	// default as soon as no step-up rule fires.
 	let effort = p.effort?.default ?? "session";

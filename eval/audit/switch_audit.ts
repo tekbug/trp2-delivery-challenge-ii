@@ -4,7 +4,7 @@
 // For each selected call in a Pi session:
 //   replay   Rebuild the exact context of that call with Pi's own code (SessionManager.branch +
 //            buildSessionContext + convertToLlm), so compaction and the thinking Pi drops at a switch
-//            are as they were in the run. Ask the counterfactual model (Haiku 5.5) for its next step
+//            are as they were in the run. Ask the strongest model (Sonnet 5.5) for its next step
 //            through pi-ai, the library Pi itself calls providers with.
 //   compare  The two next steps are the same, aim at the same target, or differ.
 //   judge    Where they differ, Claude Opus 5.5 says which step is better and how much the worse one
@@ -19,9 +19,11 @@
 //   --out <name>          results go to eval/audit/out/<name>/
 //   --stage plan|replay|judge|report|all   (default plan: no API calls)
 //   --sample <n>          audit n calls spread evenly over the eligible ones
-//   --calls 3,5,9         audit these calls (0-based assistant messages)
-//   --counterfactual <provider/id>  default anthropic/claude-haiku-5-5
-//   --reasoning <level>   counterfactual thinking level (default medium, Haiku 5.5's API default)
+//   --calls 3,5,9-20      audit these calls (0-based assistant messages). Runs of adjacent calls are
+//                         cheap: each replay reads the previous one's context from the cache.
+//   --counterfactual <provider/id>  default anthropic/claude-sonnet-5-5, the pool's strongest model
+//   --reasoning <level>   counterfactual thinking level (default medium, the level eval/harbor/run.sh
+//                         gives configurations A and Best)
 //   --max-usd <x>         per paid stage (default 0.25)
 //   --judge-mode batch|sync   (default batch)
 //   --wait-min <m>        how long to wait for a batch before leaving it to a rerun (default 20)
@@ -57,7 +59,7 @@ if (!sessionPath || !name) {
 	process.exit(2);
 }
 const stage = opt("stage", "plan")!;
-const counterfactual = opt("counterfactual", "anthropic/claude-haiku-5-5")!;
+const counterfactual = opt("counterfactual", "anthropic/claude-sonnet-5-5")!;
 const reasoning = opt("reasoning", "medium")!;
 const maxUsd = Number(opt("max-usd", "0.25"));
 const judgeMode = opt("judge-mode", "batch")!;
@@ -155,7 +157,13 @@ const eligible = assistants
 	.filter(({ m }) => `${m.provider}/${m.model}` !== counterfactual && m.stopReason !== "error" && m.stopReason !== "aborted")
 	.map(({ call }) => call);
 let selected = eligible;
-if (opt("calls")) selected = opt("calls")!.split(",").map(Number).filter((c) => eligible.includes(c));
+if (opt("calls")) {
+	const wanted = opt("calls")!.split(",").flatMap((part) => {
+		const [a, b] = part.split("-").map(Number);
+		return b === undefined ? [a] : Array.from({ length: b - a + 1 }, (_, i) => a + i);
+	});
+	selected = eligible.filter((c) => wanted.includes(c));
+}
 else if (opt("sample")) {
 	const n = Math.min(Number(opt("sample")), eligible.length);
 	selected = [...new Set(Array.from({ length: n }, (_, i) => eligible[Math.floor((i * eligible.length) / n)]))];
@@ -171,16 +179,25 @@ const promptTokens = (call: number) => {
 // below covers such small calls. Allow 1.5x.
 const TOKENIZER_SLACK = 1.5;
 const REPLAY_OUT_TOKENS = 2000; // most seen in the smoke test: 1,814
+/** prices.json may give a long-context step: { above_tokens, multiplier } on every price. */
+const longStep = (P: number) => (prices[counterfactual]?.long_context && P > prices[counterfactual].long_context.above_tokens ? prices[counterfactual].long_context.multiplier : 1);
 /**
- * Upper bound: every replay writes its whole context to the cache. Only the system prompt and tools are
- * shared between replays of different calls (2,261 tokens read in the smoke test); Haiku x5 above 100K.
+ * Upper bound. A replay whose previous replay was the call just before it reads that call's context
+ * from the cache and writes only what is new (Pi's cache marker sits on the last message, and two
+ * adjacent calls differ by a few blocks). Any other replay writes its whole context: across a gap,
+ * only the system prompt and tools are shared (2,261 tokens read in the smoke test, calls 13 apart).
  */
-function replayEstimate(call: number) {
+function replayEstimate(call: number, prev: number | undefined) {
 	const P = promptTokens(call) * TOKENIZER_SLACK;
-	const step = P > 100_000 ? 5 : 1;
-	return (P * cfPrice.cacheWrite * step + REPLAY_OUT_TOKENS * cfPrice.output * step) / 1e6;
+	const k = longStep(P);
+	const out = REPLAY_OUT_TOKENS * cfPrice.output;
+	if (prev === call - 1) {
+		const before = promptTokens(prev) * TOKENIZER_SLACK;
+		return (k * (before * cfPrice.cacheRead + Math.max(0, P - before) * cfPrice.cacheWrite + out)) / 1e6;
+	}
+	return (k * (P * cfPrice.cacheWrite + out)) / 1e6;
 }
-const plan = selected.map((call) => {
+const plan = selected.map((call, i) => {
 	const m = assistants[call].message;
 	const t = trace.get(call);
 	return {
@@ -189,13 +206,13 @@ const plan = selected.map((call) => {
 		phase: t?.features?.phase ?? null,
 		fired: t?.policy?.fired ?? (t?.decision?.rule ? [t.decision.rule] : []),
 		prompt_tokens: promptTokens(call),
-		est_usd: replayEstimate(call),
+		est_usd: replayEstimate(call, selected[i - 1]),
 	};
 });
 const planEst = plan.reduce((a, p) => a + p.est_usd, 0);
 writeFileSync(file("plan.json"), JSON.stringify({ session: sessionPath, trace: tracePath ?? null, counterfactual, reasoning, eligible: eligible.length, selected: plan }, null, 1));
 console.log(`session: ${assistants.length} calls, ${eligible.length} not served by ${counterfactual}; auditing ${plan.length}`);
-console.log(`replay estimate (upper bound, every context written to cache): ${usd(planEst)}`);
+console.log(`replay estimate (upper bound): ${usd(planEst)}`);
 
 // ---------- replay ----------
 async function replay() {
@@ -205,7 +222,7 @@ async function replay() {
 	if (!model) throw new Error(`pi-ai has no model ${counterfactual}`);
 	const done = new Set(readJsonl(file("replays.jsonl")).map((r) => r.call));
 	const todo = plan.filter((p) => !done.has(p.call));
-	const est = todo.reduce((a, p) => a + p.est_usd, 0);
+	const est = todo.reduce((a, p, i) => a + replayEstimate(p.call, todo[i - 1]?.call), 0); // a resumed run starts a new chain
 	console.log(`replay: ${todo.length} to do (${done.size} done), estimate ${usd(est)}, cap ${usd(maxUsd)}`);
 	if (est > maxUsd) throw new Error(`estimate ${usd(est)} is over --max-usd ${usd(maxUsd)}: use --sample or raise the cap`);
 	let spent = 0;

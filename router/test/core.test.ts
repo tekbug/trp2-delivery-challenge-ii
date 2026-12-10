@@ -56,7 +56,6 @@ models:
   - { id: x/fifth, tier: 0 }
   - { id: x/frontier, tier: 3 }
 when_routing_is_off: x/frontier
-limits: { cost_ceiling_per_task_usd: 1, latency_target_per_call_s: 60 }
 floors:
   - { id: FLOOR-PAYMENTS, paths: ["payments/**", "**/payments/**"], min_tier: 3 }
 step_up:

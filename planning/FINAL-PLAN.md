@@ -1,6 +1,6 @@
 # The final: plan from the interim to submission
 
-Revised Thu 10 Dec 2026, 00:30 EAT. The interim was graded 60, the highest grade.
+Revised Thu 10 Dec 2026, 00:30 EAT; the pool was revised the same afternoon (§2.0). The interim was graded 60, the highest grade.
 
 **Due:** Sat 12 Dec, 20:00 UTC (23:00 EAT). The final is 70% of the week.
 
@@ -31,6 +31,16 @@ This file supersedes §3.6 of `ROADMAP.md`. The requirements and rubric in `ROAD
 The evaluation does not exist yet. **The Harbor pipeline is the critical path**: every reported number comes out of it, and the held-out list arrives Friday.
 
 ## 2. Model pool: built around $10 of Anthropic credit
+
+### 2.0 Revision, Thu 10 Dec afternoon: Sonnet 5.5 is the strongest model
+
+Decided Thursday afternoon: Claude Sonnet 5.5 replaces Haiku 5.5 as tier 2 and as configuration A's model (`router/policy.yaml` v0.3.0, `POLICY.md`). The two free models stay as they are. Claude Opus 5.5 stays out of the pool; it judges switches in the switch audit (`eval/audit/`), where the counterfactual is now Sonnet. §2.1–2.3 below are the earlier reasoning, kept for the record; where they differ, this section holds.
+
+- **Prices** (per million tokens): $2 input, $0.10 cache read, $2.50 cache write (5 minutes), $10 output. No long-context step.
+- **Estimate:** §2.3's assumptions give **$1.18 a task** for A on Sonnet (1.8M cached × $0.10 + 200K written × $2.50 + 50K output × $10), about 17× Haiku.
+- **Measured:** A's first tuning task (`joke2k__faker-2309`) took 5 calls and **$0.025**. Sonnet wrote a fix in 18 seconds and stopped without running the tests; 1 of the 2 hidden tests failed. One short task says nothing about the mean, so the other tuning tasks set the number.
+- **What the credit covers:** $8.91 left before the $9 stop (`scripts/spend.py`). At $1.18 for A plus about half that again for Best's Sonnet calls, that is about 5 held-out tasks. **The held-out count is set after tuning, from measured costs**, and `scripts/spend.py` is checked before every task.
+- **Fallback:** Sonnet through OpenRouter (`anthropic/claude-sonnet-5.5`, the same price) from the OpenRouter credit, decided before the held-out runs, never during them.
 
 ### 2.1 Why there is no Opus or Sonnet
 

@@ -66,14 +66,18 @@
       "cache": {
         "kind": "explicit",
         "ttl_s": 300,
-        "note": "5-minute cache written by Pi's cache_control markers; minimum cacheable prefix 512 tokens. Prompts over 100K tokens cost 5x (input 0.50, cacheRead 0.05, cacheWrite 0.625, output 2.50): not modelled yet."
+        "note": "5-minute cache written by Pi's cache_control markers; minimum cacheable prefix 512 tokens. Prompts over 100K tokens cost 5x every price (long_context); Pi 1.8.0's catalogue has the same tiers. The router's estimates ignore the step: Haiku left the pool in policy v0.3.0."
       },
       "latency": {
         "prefill_tps": null,
         "decode_tps": null,
         "load_s": null
       },
-      "source": "Anthropic list prices (claude-api skill table, cached 2026-11-03), matching Pi 1.8.0's catalogue entry; read 2026-12-10. Probe: eval/smoke/observations/haiku (call 0 wrote 1288 tokens for $0.000198)."
+      "source": "Anthropic list prices (claude-api skill table, cached 2026-11-03), matching Pi 1.8.0's catalogue entry; read 2026-12-10. Probe: eval/smoke/observations/haiku (call 0 wrote 1288 tokens for $0.000198).",
+      "long_context": {
+        "above_tokens": 100000,
+        "multiplier": 5
+      }
     },
     "openrouter/recursive/flint-v1.1:free": {
       "usd": {
@@ -112,6 +116,25 @@
         "load_s": null
       },
       "source": "OpenRouter :free variant, $0; added to Pi through docker/pi-dev/agent/models.json. Read 2026-12-09."
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "usd": {
+        "input": 2,
+        "output": 10,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5
+      },
+      "cache": {
+        "kind": "explicit",
+        "ttl_s": 300,
+        "note": "5-minute cache written by Pi's cache_control markers; minimum cacheable prefix 512 tokens. No long-context price step (1M context at one price)."
+      },
+      "latency": {
+        "prefill_tps": null,
+        "decode_tps": null,
+        "load_s": null
+      },
+      "source": "Anthropic list prices (claude-api skill: models.md and model-migration.md, Migrating to Claude Sonnet 5.5), matching Pi 1.8.0's catalogue entry; read 2026-12-10."
     }
   }
 }

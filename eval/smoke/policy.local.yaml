@@ -18,10 +18,6 @@ models:
 
 when_routing_is_off: llama/flint-v1.1
 
-limits:
-  cost_ceiling_per_task_usd: 2.00     # never plan a call that would push the task past this
-  latency_target_per_call_s: 60       # a switch that adds more than this to the next call needs a step-up reason
-
 # Minimum tier for sensitive code and for sensitive work, whatever the engine suggests and whatever
 # the task text says.
 floors:

@@ -4,7 +4,7 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
-# v0.2.0 is the cloud pool, before tuning. The tier order of the two free models and the numbers
+# v0.3.0 is the cloud pool, before tuning, with Claude Sonnet 5.5 as the strongest model. The tier order of the two free models and the numbers
 # in the rules below are guesses until the tuning runs; v1.0.0 is frozen after tuning, before the
 # held-out runs. A floor that no allowed model can meet is recorded as unmet (FLOOR-UNMET) rather
 # than silently ignored.
@@ -15,7 +15,7 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.2.0
+version: 0.3.0
 effective: 2026-12-10
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
@@ -26,16 +26,12 @@ models:
   - id: openrouter/meta/muse-ember-1.1:free
     tier: 1
     note: Muse Ember 1.1 through OpenRouter's free tier. No charge. Placed above Flint until tuning says otherwise.
-  - id: anthropic/claude-haiku-5-5
+  - id: anthropic/claude-sonnet-5-5
     tier: 2
-    note: Claude Haiku 5.5. $0.10 per million input tokens, $0.01 read from cache, $0.50 output. Configuration A's model.
+    note: Claude Sonnet 5.5. $2 per million input tokens, $0.10 read from cache, $2.50 written to it, $10 output. Configuration A's model.
 
 # What `/route off` pins the session to: the strongest model, so switching routing off never lowers quality.
-when_routing_is_off: anthropic/claude-haiku-5-5
-
-limits:
-  cost_ceiling_per_task_usd: 2.00     # never plan a call that would push the task past this
-  latency_target_per_call_s: 60       # a switch that adds more than this to the next call needs a step-up reason
+when_routing_is_off: anthropic/claude-sonnet-5-5
 
 # Minimum tier for sensitive code and for sensitive work, whatever the engine suggests and whatever
 # the task text says.
@@ -80,7 +76,8 @@ step_up:
     why: The same part of a file was edited three times.
 
 # How hard the model thinks. Changing effort on the strongest model keeps its cache and its earlier
-# reasoning; changing model loses both. Measured: eval/smoke/observations/haiku_effort.
+# reasoning; changing model loses both. Measured on Haiku 5.5, which takes the same per-message
+# effort marker as Sonnet 5.5 in Pi 1.8: eval/smoke/observations/haiku_effort.
 effort:
   default: session          # the level Pi was started with, the same as configuration A
   on_step_up_at_strongest: high

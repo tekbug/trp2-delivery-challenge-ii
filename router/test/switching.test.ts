@@ -13,8 +13,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const policy = loadPolicy(here("../policy.yaml"));
 const FLINT = "openrouter/recursive/flint-v1.1:free";
 const MUSE = "openrouter/meta/muse-ember-1.1:free";
-const HAIKU = "anthropic/claude-haiku-5-5";
-const all = new Set([FLINT, MUSE, HAIKU]);
+const STRONGEST = "anthropic/claude-sonnet-5-5";
+const all = new Set([FLINT, MUSE, STRONGEST]);
 const ok = () => true;
 
 const f = (over: Partial<Features> = {}): Features => ({
@@ -64,7 +64,7 @@ test("phases: exploring until the first edit or test run, verified only when tes
 
 test("FLOOR-WORK-PHASE: a confident engine cannot put the work on a cheap model", () => {
 	const d = applyPolicy(policy, hostile, f({ phase: "working", currentTier: 0, reason: "continuation" }), FLINT, all, ok);
-	assert.equal(d.model, HAIKU);
+	assert.equal(d.model, STRONGEST);
 	assert.ok(d.fired.includes("FLOOR-WORK-PHASE"));
 	// and no hold rule keeps the cheap model there, mid-sequence or not
 	assert.ok(!d.fired.some((r) => r.startsWith("HOLD-")));
@@ -80,26 +80,26 @@ test("exploring goes to the cheap model the engine suggests; the floor does not 
 test("UP-EXPLORED-ENOUGH moves a long read to the strongest model, without raising effort", () => {
 	const feat = f({ phase: "exploring", exploring: true, exploringTurns: 8, currentTier: 0 });
 	const d = applyPolicy(policy, hostile, feat, FLINT, all, ok);
-	assert.equal(d.model, HAIKU);
+	assert.equal(d.model, STRONGEST);
 	assert.ok(d.fired.includes("UP-EXPLORED-ENOUGH"));
 	assert.equal(d.effort, "session");
 });
 
 test("a sensitive path holds the strongest model even while exploring", () => {
 	const d = applyPolicy(policy, hostile, f({ phase: "exploring", exploring: true, pathsTouched: ["app/auth/tokens.py"] }), undefined, all, ok);
-	assert.equal(d.model, HAIKU);
+	assert.equal(d.model, STRONGEST);
 	assert.ok(d.fired.includes("FLOOR-AUTH"));
 });
 
 test("UP-EFFORT: trouble on the strongest model raises effort instead of switching; DOWN-EFFORT undoes it", () => {
-	const up = applyPolicy(policy, hostile, f({ currentTier: 2, failingTestRunsInARow: 2, reason: "continuation" }), HAIKU, all, ok);
-	assert.equal(up.model, HAIKU);
+	const up = applyPolicy(policy, hostile, f({ currentTier: 2, failingTestRunsInARow: 2, reason: "continuation" }), STRONGEST, all, ok);
+	assert.equal(up.model, STRONGEST);
 	assert.equal(up.stay, true);
 	assert.equal(up.effort, "high");
 	assert.ok(up.fired.includes("UP-FAILING-TESTS") && up.fired.includes("UP-EFFORT"));
 
-	const down = applyPolicy(policy, hostile, f({ currentTier: 2, lastEffort: "high", reason: "continuation" }), HAIKU, all, ok);
-	assert.equal(down.model, HAIKU);
+	const down = applyPolicy(policy, hostile, f({ currentTier: 2, lastEffort: "high", reason: "continuation" }), STRONGEST, all, ok);
+	assert.equal(down.model, STRONGEST);
 	assert.equal(down.effort, "session");
 	assert.ok(down.fired.includes("DOWN-EFFORT"));
 });
@@ -112,10 +112,10 @@ test("trouble on a cheap model switches up a tier rather than raising effort", (
 });
 
 test("no step-down while a change is untested; allowed once verified and cold", () => {
-	const working = applyPolicy(policy, hostile, f({ currentTier: 2, greenTurnsInARow: 3, cache: "cold" }), HAIKU, all, ok);
-	assert.equal(working.model, HAIKU);
-	const verified = applyPolicy(policy, hostile, f({ phase: "verified", currentTier: 2, greenTurnsInARow: 3, cache: "cold" }), HAIKU, all, ok);
-	assert.notEqual(verified.model, HAIKU);
+	const working = applyPolicy(policy, hostile, f({ currentTier: 2, greenTurnsInARow: 3, cache: "cold" }), STRONGEST, all, ok);
+	assert.equal(working.model, STRONGEST);
+	const verified = applyPolicy(policy, hostile, f({ phase: "verified", currentTier: 2, greenTurnsInARow: 3, cache: "cold" }), STRONGEST, all, ok);
+	assert.notEqual(verified.model, STRONGEST);
 	assert.ok(verified.fired.includes("DOWN-GREEN-AND-COLD"));
 });
 
@@ -126,19 +126,19 @@ test("switch losses: thinking written by other models is dropped, the target's o
 		{ type: "toolCall", id: "1", name: "bash", arguments: {} },
 	]);
 	onAssistantMessage(s, FLINT, [{ type: "thinking", thinking: "run the tests" }, { type: "text", text: "Running tests." }]);
-	onAssistantMessage(s, HAIKU, [{ type: "thinking", thinking: "summary", thinkingSignature: "sig" }, { type: "toolCall", id: "2", name: "edit", arguments: {} }]);
+	onAssistantMessage(s, STRONGEST, [{ type: "thinking", thinking: "summary", thinkingSignature: "sig" }, { type: "toolCall", id: "2", name: "edit", arguments: {} }]);
 
-	const toHaiku = switchLosses(s, HAIKU, 12_000);
-	assert.deepEqual(toHaiku.thinking_dropped, { blocks: 2, chars: "the bug is in cli.py".length + "run the tests".length, written_by: [FLINT] });
-	assert.equal(toHaiku.cached_tokens_lost, 12_000);
-	assert.deepEqual(toHaiku.kept, { tool_calls: 2, visible_text_chars: "Running tests.".length });
+	const toStrongest = switchLosses(s, STRONGEST, 12_000);
+	assert.deepEqual(toStrongest.thinking_dropped, { blocks: 2, chars: "the bug is in cli.py".length + "run the tests".length, written_by: [FLINT] });
+	assert.equal(toStrongest.cached_tokens_lost, 12_000);
+	assert.deepEqual(toStrongest.kept, { tool_calls: 2, visible_text_chars: "Running tests.".length });
 
 	const toFlint = switchLosses(s, FLINT, 0);
-	assert.deepEqual(toFlint.thinking_dropped, { blocks: 1, chars: "summary".length, written_by: [HAIKU] });
+	assert.deepEqual(toFlint.thinking_dropped, { blocks: 1, chars: "summary".length, written_by: [STRONGEST] });
 
 	// after a compaction only the kept messages count
-	resetLedger(s, [{ role: "assistant", provider: "anthropic", model: "claude-haiku-5-5", content: [{ type: "thinking", thinking: "kept" }] }]);
-	assert.deepEqual(switchLosses(s, FLINT, 0).thinking_dropped, { blocks: 1, chars: 4, written_by: [HAIKU] });
+	resetLedger(s, [{ role: "assistant", provider: "anthropic", model: "claude-sonnet-5-5", content: [{ type: "thinking", thinking: "kept" }] }]);
+	assert.deepEqual(switchLosses(s, FLINT, 0).thinking_dropped, { blocks: 1, chars: 4, written_by: [STRONGEST] });
 });
 
 test("rule coverage: every rule id the policy code names is defined in policy.yaml", () => {

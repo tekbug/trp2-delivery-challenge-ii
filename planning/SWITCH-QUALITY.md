@@ -63,7 +63,7 @@ Every switch record carries `loses`. It lists the thinking blocks and characters
 **A switch audit on the tuning runs.** This measures parity directly:
 
 1. Take each call that a Best tuning run sent to a cheap model.
-2. Replay the same context on Haiku to get the counterfactual next action.
+2. Replay the same context on the strongest model (Sonnet 5.5 since policy v0.3.0) to get the counterfactual next action.
 3. If the two actions agree, nothing was lost.
 4. If they disagree, Opus 5.5 judges which action is better (Batch API, half price).
 
@@ -73,7 +73,7 @@ Built as `eval/audit/switch_audit.ts` (run it with `eval/audit/run.sh`). The rep
 
 The judge runs without server-side fallbacks on purpose. A refusal is recorded as unjudged, rather than answered by another model whose verdicts would be mixed in with Opus's.
 
-Budget: Haiku replays about $0.30; Opus judging capped at $0.50. Both come out of the $1 tuning line.
+Budget: on Sonnet, replaying the cheap calls of one Best run (about 20 to 30 adjacent exploring calls) is about $0.60 at most: each replay reads the previous one's context from the cache, and output is most of the cost. Opus judging is capped at $0.50 a run. The smoke test below replayed on Haiku 5.5, the strongest model before v0.3.0.
 
 ## 6. How parity is reported
 

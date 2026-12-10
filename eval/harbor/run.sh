@@ -7,7 +7,7 @@
 # configs (all run Pi 1.8.0; all but smoke-stock load the copperline router):
 #   smoke-stock    Harbor's own Pi agent on local Flint (llama-server), no router. Checks Harbor alone.
 #   smoke-routed   router/auto over the local pool (qwen3-0.6b tier 0, Flint tier 1). No cost, no quota.
-#   A              pinned to anthropic/claude-haiku-5-5, router observing
+#   A              pinned to anthropic/claude-sonnet-5-5, router observing
 #   B              pinned to openrouter/recursive/flint-v1.1:free, router observing
 #   best           router/auto with router/policy.yaml
 #
@@ -35,7 +35,8 @@ fi
 if [ -d "$TASKS" ]; then src=(-p "$TASKS"); else src=(-d "$TASKS"); fi
 # Each SWE-rebench task asks for 8 GB; Docker's VM here has 8 GB in all, so give each trial 4 GB.
 common=(--override-memory-mb 4096 -n 1 -o eval/jobs --job-name "$JOB" -y)
-ours=(-a copperline_pi:CopperlinePi --ak version=1.8.0)
+# A and Best run at the same thinking level, so Best's strongest-model calls match A's.
+ours=(-a copperline_pi:CopperlinePi --ak version=1.8.0 --ak thinking=medium)
 export PYTHONPATH="$ROOT/eval/harbor${PYTHONPATH:+:$PYTHONPATH}"
 
 case "$CONFIG" in
@@ -49,7 +50,7 @@ smoke-routed)
 		COPPERLINE_MODELS=eval/smoke/models.local.json
 	exec harbor run "${src[@]}" "${ours[@]}" -m router/auto "${common[@]}" "$@" ;;
 A)
-	exec harbor run "${src[@]}" "${ours[@]}" -m anthropic/claude-haiku-5-5 "${common[@]}" "$@" ;;
+	exec harbor run "${src[@]}" "${ours[@]}" -m anthropic/claude-sonnet-5-5 "${common[@]}" "$@" ;;
 B)
 	exec harbor run "${src[@]}" "${ours[@]}" -m openrouter/recursive/flint-v1.1:free "${common[@]}" "$@" ;;
 best)

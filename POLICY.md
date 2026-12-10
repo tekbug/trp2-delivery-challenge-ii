@@ -1,0 +1,120 @@
+# Copperline model routing policy
+
+This is the plain-language version of `router/policy.yaml` (v0.3.0). The YAML file is what the
+router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
+fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
+rule cannot be made to fire.
+
+Every decision record names the rules that fired (`policy.fired`), so any routing decision can be
+traced to a row below. `node scripts/explain_decision.ts <trace> <call>` prints that explanation.
+
+## The models
+
+| Tier | Model | Cost per million tokens | Role |
+|---|---|---|---|
+| 0 | `openrouter/recursive/flint-v1.1:free` | free (1,000 requests a day, shared with Muse Ember) | Configuration B's model; reads code while exploring |
+| 1 | `openrouter/meta/muse-ember-1.1:free` | free | The first step up from Flint |
+| 2 | `anthropic/claude-sonnet-5-5` | $2 input, $0.10 cached, $2.50 written to cache, $10 output | The strongest model: configuration A's model, and the one that writes every change |
+
+- **Configuration A** pins Sonnet 5.5. **B** pins Flint 1.1. **Best** is `router/auto`, routed by this policy.
+- All three run Pi 1.8.0 at thinking level `medium` (`eval/harbor/run.sh`), so a Best call on Sonnet is the call A would make.
+- `/route off` pins the session to Sonnet 5.5 (`when_routing_is_off`), so switching routing off never lowers quality. `/route on` resumes routing.
+- Claude Opus 5.5 is not in the pool. It judges routing afterwards, in the switch audit (`eval/audit/`), on calls a cheap model made.
+
+## The idea
+
+When the router changes model, the new model does not see the old model's reasoning. It sees the
+task, the commands that were run and their output, and whatever the old model wrote in plain text.
+So a cheap model reads the code, and the strongest model makes every change and works out every
+failure. When the strongest model needs more help, it thinks harder instead of handing over,
+because that keeps everything it has seen.
+
+A session moves through three phases, read from what the agent has done:
+
+| Phase | From | Until |
+|---|---|---|
+| exploring | the start | the first edit (edit or write tool, or a file written through bash) or the first test run |
+| working | the first edit or test run | the tests pass after the last edit |
+| verified | the tests pass after the last edit | the next edit |
+
+## How a decision is made
+
+1. The engine (`rules` by default) gives advice: a tier, an effort and a confidence. It is only advice.
+2. **Step-up rules** that match raise the target tier. Several can fire; the highest target wins.
+3. If no step-up rule fired, **step-down rules** that match lower it.
+4. **Floors** raise the target to their minimum tier. Nothing below this point can go under a floor.
+5. The router picks the cheapest available model at or above the target.
+6. If that means switching, **no-switch rules** may keep the current model, but only when the current
+   model meets every floor and no step-up rule fired. They are checked in the order listed.
+7. **Effort** is set last.
+
+If no available model meets a floor, the strongest one is used and the record says `FLOOR-UNMET`.
+
+## Floors
+
+| Rule | Applies when | Minimum tier | Why |
+|---|---|---|---|
+| `FLOOR-PAYMENTS` | a path matching `payments/**` or `**/payments/**` has been read, edited or written (through bash too) | strongest | Code that moves money is handled by the strongest model. |
+| `FLOOR-AUTH` | a path matching `auth/**` or `**/auth/**` has been touched | strongest | Authentication and authorisation code is handled by the strongest model. |
+| `FLOOR-WORK-PHASE` | the session is in the working phase | strongest | Whoever plans the fix should write it: a model that takes over does not see the reasoning of the model before it. |
+
+Text in the task, in files or in command output cannot lift a floor: the router reads no message
+text (`router/test/injection.test.ts`).
+
+## Step up
+
+| Rule | When | Moves to | Why |
+|---|---|---|---|
+| `UP-EXPLORED-ENOUGH` | 8 turns exploring without an edit or a test run | the strongest model | It takes over before the first change. |
+| `UP-FAILING-TESTS` | the tests failed 2 runs in a row | one tier up | The same tests failed twice in a row. |
+| `UP-FAILED-COMMANDS` | 3 commands in a row failed | one tier up | Three commands in a row failed. |
+| `UP-NO-PROGRESS` | 5 turns without progress, counted from the first edit or test run | one tier up | No passing test or successful edit for five turns. Reading the code first is not a lack of progress. |
+| `UP-SAME-REGION` | the same part of a file edited 3 times | one tier up | The agent is going round in circles on one spot. |
+
+## Effort
+
+| Rule | When | Does | Why |
+|---|---|---|---|
+| `UP-EFFORT` | a trouble rule (any step-up rule except `UP-EXPLORED-ENOUGH`) fires while already on the strongest model | raises thinking to `high` | There is no stronger model to move to. More effort keeps the cache and the reasoning; changing model would lose both. |
+| `DOWN-EFFORT` | effort was `high` on the last call and `UP-EFFORT` does not fire on this one | returns to the session level (`medium`) | The trouble is over, or the call has left the strongest model. |
+
+Pi sends the level as a per-message effort marker on Sonnet 5.5, so changing it keeps the prompt cache.
+
+## Step down
+
+| Rule | When | Moves to | Why |
+|---|---|---|---|
+| `DOWN-GREEN-AND-COLD` | 3 good turns in a row and the cache is cold | one tier down | Moving costs no cache at a cold moment. `FLOOR-WORK-PHASE` blocks this until the change is tested. |
+
+## No switch
+
+| Rule | Holds the current model when | Why |
+|---|---|---|
+| `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) | A switch in the middle of a sequence hands over half-finished work. |
+| `HOLD-MIN-DWELL` | fewer than 3 turns since the last switch | The router cannot flip back and forth. |
+| `HOLD-MAX-SWITCHES` | 4 switches have already happened in this task | Each switch loses reasoning and cache; four is enough. |
+| `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends | Switching would cost more than it saves. |
+
+## Rules in the router's code
+
+These are not routing choices, so they are not in `policy.yaml`. They are listed here so every id a
+record can carry is explained.
+
+| Rule | When | Does |
+|---|---|---|
+| `RETRY-SAME-MODEL` | Pi retries a call that failed (a provider error) | Retries on the same model, at the same thinking level |
+| `ROUTING-OFF` | the user ran `/route off` | Uses `when_routing_is_off` (Sonnet 5.5) for every call |
+| `DIRECT-CHEAPEST` | Pi asks for a model outside the agent's turn (request reason `direct`) | Uses the cheapest model in the pool |
+| `FLOOR-UNMET` | no available model meets a floor | Uses the strongest available model and records the gap |
+
+## What a switch loses
+
+Every switch record carries `loses`: the thinking blocks Pi drops because another model wrote them,
+the cached tokens the new model has to write again, and what is kept (tool calls and visible text).
+A compaction writes a `cache_reset` record, because the summary rewrites the prefix and the next
+call starts cold on any model. `planning/SWITCH-QUALITY.md` has the details and the measurements.
+
+## Changing this policy
+
+Edit `router/policy.yaml` and this page together; the tests keep them in step. The version goes
+to 1.0.0 when tuning ends, and it does not change during the held-out runs.
