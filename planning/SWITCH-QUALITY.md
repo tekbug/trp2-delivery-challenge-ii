@@ -69,6 +69,10 @@ Every switch record carries `loses`. It lists the thinking blocks and characters
 
 The result is a switch-regret rate per phase and per rule. It sets the 8 in `UP-EXPLORED-ENOUGH`, decides whether exploring stays on a cheap model, and gives labelled examples for a trained engine.
 
+Built as `eval/audit/switch_audit.ts` (run it with `eval/audit/run.sh`). The replay uses Pi's own code to rebuild each call's context: `SessionManager.branch`, `buildSessionContext`, `convertToLlm`. It then calls Haiku through pi-ai, so compaction and the dropped thinking are exactly as Pi would send them at a real switch. The judge sees the two steps as A and B in a fixed random order per call.
+
+The judge runs without server-side fallbacks on purpose. A refusal is recorded as unjudged, rather than answered by another model whose verdicts would be mixed in with Opus's.
+
 Budget: Haiku replays about $0.30; Opus judging capped at $0.50. Both come out of the $1 tuning line.
 
 ## 6. How parity is reported

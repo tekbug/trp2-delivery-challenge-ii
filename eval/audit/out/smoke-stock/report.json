@@ -1,0 +1,53 @@
+{
+ "counterfactual": "anthropic/claude-haiku-5-5",
+ "judge": "claude-opus-5-5",
+ "rows": [
+  {
+   "group": "all",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 1,
+   "strongest_better_minor": 5,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.8333333333333334
+  },
+  {
+   "group": "phase: unknown",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 1,
+   "strongest_better_minor": 5,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.8333333333333334
+  },
+  {
+   "group": "model: harbor-endpoint/flint-v1.1",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 1,
+   "strongest_better_minor": 5,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.8333333333333334
+  }
+ ],
+ "spend": {
+  "replay_usd": 0.019595075,
+  "judge_usd": 0.043072
+ },
+ "major": []
+}

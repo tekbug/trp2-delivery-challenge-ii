@@ -1,0 +1,57 @@
+{
+ "session": "eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl",
+ "trace": null,
+ "counterfactual": "anthropic/claude-haiku-5-5",
+ "reasoning": "medium",
+ "eligible": 78,
+ "selected": [
+  {
+   "call": 0,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 1491,
+   "est_usd": 0.0012795625
+  },
+  {
+   "call": 13,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 16022,
+   "est_usd": 0.004004125
+  },
+  {
+   "call": 26,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 22142,
+   "est_usd": 0.005151625
+  },
+  {
+   "call": 39,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 25538,
+   "est_usd": 0.005788375
+  },
+  {
+   "call": 52,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 24043,
+   "est_usd": 0.0055080625
+  },
+  {
+   "call": 65,
+   "served_by": "harbor-endpoint/flint-v1.1",
+   "phase": null,
+   "fired": [],
+   "prompt_tokens": 23450,
+   "est_usd": 0.005396875
+  }
+ ]
+}

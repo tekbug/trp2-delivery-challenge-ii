@@ -271,6 +271,42 @@ at all, as Flint did in Harbor run 1 (27,501 chars of thinking, 154 of text in 7
 cheap model concluded is gone at a switch, and only its commands and their output remain. That is why
 the strongest model, not the cheap one, owns the work phase.
 
+### Switch audit (`eval/audit/`)
+
+This answers one question: at the calls a cheap model made, would the strongest model have done the
+same? Design: `planning/SWITCH-QUALITY.md` §5. Stages:
+
+| Stage | What it does | Cost |
+|---|---|---|
+| `plan` | Picks the calls not served by the counterfactual model and prices them. Phase and rules come from the router's records. | free |
+| `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks Haiku 5.5 for its next step through pi-ai, so compaction and the thinking Pi drops at a switch are as they were in the run | Haiku; the estimate is an upper bound |
+| `judge` | Sends each pair of steps that differ to Claude Opus 5.5 as A/B (fixed random order per call), asking which is better and how much the worse one would hurt. Message Batches API, half price | Opus |
+| `report` | Agreement and regret by phase, model and rule, with the major regrets listed | free |
+
+Every paid stage prints its estimate and stops at `--max-usd`, and reruns skip finished calls. The
+Haiku estimate allows 1.5x the served model's prompt tokens: Haiku counted 1.23x to 1.44x Flint's
+numbers for the same contexts, and 1.83x on a 1.5K-token first call, where Anthropic's fixed tool-use
+overhead dominates (the 2,000-token output allowance covers such small calls). Only the 2,261-token system-and-tools prefix is shared between
+replays of different calls, so each replay writes most of its context.
+
+**Smoke test** (`eval/audit/out/smoke-stock/`): 6 calls sampled from Harbor run 1, stock Pi on local
+Flint, so every call was a cheap model's. Spend: Haiku replays $0.0196, Opus judge $0.0431 (Batch API;
+6 verdicts in about 2 minutes). Opus read 1,304 to 4,015 tokens and wrote 76 to 129 per verdict.
+
+| Call | Flint's step | Haiku's step | Verdict |
+|---|---|---|---|
+| 0 | `ls /`, then look for `setup.py` | goes straight to faker's `__main__` and the argparse definitions | Haiku better, minor |
+| 13 | diffs `cli.py` against the upstream file | applies the fix (`action=append`) and tests it | Haiku better, minor |
+| 26 | `grep` with a literal `\n` that matches nothing | edits `cli.py` with the fix | Haiku better, minor |
+| 39 | a test provider the loader would not pick up | a correct test provider, tried in several argument orders | Haiku better, minor |
+| 52 | searches for CLI tests | summarises and stops: the fix is in and checked | Haiku better, minor |
+| 65 | runs the test suite | stops without running it | **Flint better**, minor |
+
+There are no major regrets, but Flint's step lost 5 times out of 6: it found and fixed the bug
+later than Haiku would have. This is a 2-bit local quant on a stock run, so it only shows the
+pipeline works. The numbers that set the policy come from the Best tuning runs on the cloud pool,
+where only the exploring calls go to a cheap model.
+
 ## Commands for these runs
 
 ```bash
@@ -286,4 +322,7 @@ TRACE_DIR=$PWD/eval/smoke/observations/haiku_effort PI_PROBE_EXT=probes/probe-ex
   -p "Use the bash tool to run exactly: echo probe-one. Then reply with one word: done." "Reply with one word: again." "Reply with one word: third." "Reply with one word: fourth."
 TRACE_DIR=$PWD/eval/smoke/observations/switch_e2e_local PI_LOCAL_POOL=1 scripts/pi-dev.sh --no-session --model router/auto --tools read,bash,edit \
   -p "In switch-e2e/, the tests in calc.test.js fail. Find the bug in calc.js and fix it, then run the tests with: cd switch-e2e && node --test"
+# switch audit: plan is free; replay and judge spend, each up to --max-usd
+eval/audit/run.sh --session eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl --out smoke-stock --stage replay --sample 6 --max-usd 0.05
+eval/audit/run.sh --session eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl --out smoke-stock --stage judge --sample 6 --max-usd 0.20
 ```
