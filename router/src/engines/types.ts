@@ -16,6 +16,12 @@ export interface Features {
 	turnsWithoutProgress: number;
 	/** True until the first edit or test run; turnsWithoutProgress stays 0 until then. */
 	exploring: boolean;
+	/** exploring -> working (first edit or test run) -> verified (tests pass after an edit). */
+	phase: "exploring" | "working" | "verified";
+	/** Turns spent reading before the first edit or test run (0 once work has started). */
+	exploringTurns: number;
+	/** Effort the router asked for on the last call: "session" or a raised level. */
+	lastEffort: string;
 	greenTurnsInARow: number;
 	maxSameRegionEdits: number;
 	switches: number;

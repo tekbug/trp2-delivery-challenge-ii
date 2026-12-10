@@ -38,6 +38,8 @@ Config A is "Pi pinned to the strongest model in the pool". With Opus in the poo
 
 ### 2.2 Pool (policy v1.0.0)
 
+Now in `router/policy.yaml` as v0.2.0 (before tuning; v1.0.0 is frozen after it). How the pool is used so that Best keeps A's quality (phases, effort before model, Opus 5.5 for the switch audit only): `planning/SWITCH-QUALITY.md`.
+
 | Tier | Model | Provider | Price per 1M tokens: input / cache read / cache write / output | Context | Role |
 |---|---|---|---|---|---|
 | 2 | Claude Haiku 5.5 | Anthropic, direct | 0.10 / 0.01 / 0.125 / 0.50, and **×5 on any prompt over 100K tokens** | 1M | **Config A**; floors for `payments/` and `auth/` |

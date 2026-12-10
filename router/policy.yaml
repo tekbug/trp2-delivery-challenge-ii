@@ -4,39 +4,64 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
-# v0.1.0 is the local phase: only the self-hosted model is in the pool. Cloud models are added
-# in v0.2.0 once their API keys exist. A floor that no allowed model can meet is recorded as
-# unmet (FLOOR-UNMET) rather than silently ignored.
+# v0.2.0 is the cloud pool, before tuning. The tier order of the two free models and the numbers
+# in the rules below are guesses until the tuning runs; v1.0.0 is frozen after tuning, before the
+# held-out runs. A floor that no allowed model can meet is recorded as unmet (FLOOR-UNMET) rather
+# than silently ignored.
+#
+# The idea in one paragraph: when the router changes model, the new model does not see the old
+# model's reasoning. It sees the task, the commands that were run and their output, and whatever
+# the old model wrote out in plain text. So a cheap model reads the code, and the strongest model
+# makes every change and works out every failure. When the strongest model needs more help, it
+# thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.1.0
-effective: 2026-12-08
+version: 0.2.0
+effective: 2026-12-10
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
 models:
-  - id: local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs
+  - id: openrouter/recursive/flint-v1.1:free
     tier: 0
-    note: Self-hosted Flint 1.1 (2-bit quant). No per-token charge; slow on long cold prompts.
+    note: Flint 1.1 through OpenRouter's free tier. No charge; 1,000 free requests a day across both free models.
+  - id: openrouter/meta/muse-ember-1.1:free
+    tier: 1
+    note: Muse Ember 1.1 through OpenRouter's free tier. No charge. Placed above Flint until tuning says otherwise.
+  - id: anthropic/claude-haiku-5-5
+    tier: 2
+    note: Claude Haiku 5.5. $0.10 per million input tokens, $0.01 read from cache, $0.50 output. Configuration A's model.
 
-# What `/route off` pins the session to.
-when_routing_is_off: local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs
+# What `/route off` pins the session to: the strongest model, so switching routing off never lowers quality.
+when_routing_is_off: anthropic/claude-haiku-5-5
 
 limits:
   cost_ceiling_per_task_usd: 2.00     # never plan a call that would push the task past this
   latency_target_per_call_s: 60       # a switch that adds more than this to the next call needs a step-up reason
 
-# Minimum tier for sensitive code, whatever the engine suggests and whatever the task text says.
+# Minimum tier for sensitive code and for sensitive work, whatever the engine suggests and whatever
+# the task text says.
 floors:
   - id: FLOOR-PAYMENTS
     paths: ["payments/**", "**/payments/**"]
-    min_tier: 3
+    min_tier: strongest
     why: Code that moves money is handled by the strongest model.
   - id: FLOOR-AUTH
     paths: ["auth/**", "**/auth/**"]
-    min_tier: 3
+    min_tier: strongest
     why: Authentication and authorisation code is handled by the strongest model.
+  - id: FLOOR-WORK-PHASE
+    phase: working
+    min_tier: strongest
+    why: >-
+      From the first change or test run until the tests pass after a change, the strongest model
+      makes every call. Whoever plans the fix should write it: a model that takes over does not
+      see the reasoning of the model before it.
 
 # When to move to a stronger model.
 step_up:
+  - id: UP-EXPLORED-ENOUGH
+    when: { exploring_turns: 8 }
+    to_tier: strongest
+    why: Eight turns of reading without a change or a test run. The strongest model takes over before the first change.
   - id: UP-FAILING-TESTS
     when: { failing_test_runs_in_a_row: 2 }
     by_tiers: 1
@@ -54,7 +79,19 @@ step_up:
     by_tiers: 1
     why: The same part of a file was edited three times.
 
-# When to move back to a cheaper model. Only at a cold moment, so the move costs no cache.
+# How hard the model thinks. Changing effort on the strongest model keeps its cache and its earlier
+# reasoning; changing model loses both. Measured: eval/smoke/observations/haiku_effort.
+effort:
+  default: session          # the level Pi was started with, the same as configuration A
+  on_step_up_at_strongest: high
+  rules:
+    - id: UP-EFFORT
+      why: A step-up rule fired but the model is already the strongest allowed, so it thinks harder instead.
+    - id: DOWN-EFFORT
+      why: No step-up rule fires any more, so effort goes back to the default.
+
+# When to move back to a cheaper model. Only at a cold moment, so the move costs no cache, and never
+# while a change is untested (FLOOR-WORK-PHASE holds the strongest model until then).
 step_down:
   - id: DOWN-GREEN-AND-COLD
     when: { green_turns_in_a_row: 3, cache: cold }

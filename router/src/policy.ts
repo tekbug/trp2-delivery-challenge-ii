@@ -5,8 +5,17 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import type { Advice, Features } from "./engines/types.ts";
 
-interface Rule { id: string; why?: string; when?: Record<string, number | string>; by_tiers?: number }
-interface Floor { id: string; paths: string[]; min_tier: number; why?: string; re?: RegExp[] }
+type TierRef = number | "strongest";
+interface Rule { id: string; why?: string; when?: Record<string, number | string>; by_tiers?: number; to_tier?: TierRef }
+/** A floor applies to paths the session touched, or to a phase of the work. */
+interface Floor { id: string; paths?: string[]; phase?: string; min_tier: TierRef; why?: string; re?: RegExp[] }
+interface EffortPolicy {
+	/** "session" = the level Pi was started with (configuration A's default effort). */
+	default: string;
+	/** UP-EFFORT: a step-up rule fired but the model is already the strongest allowed. */
+	on_step_up_at_strongest: string;
+	why?: string;
+}
 interface NoSwitch { id: string; why?: string; min_turns_between_switches?: number; max_switches_per_task?: number }
 
 export interface Policy {
@@ -18,6 +27,7 @@ export interface Policy {
 	step_up: Rule[];
 	step_down: Rule[];
 	no_switch: NoSwitch[];
+	effort?: EffortPolicy;
 }
 
 // Placeholders first, so a later replacement cannot rewrite the regex an earlier one inserted.
@@ -37,7 +47,10 @@ export function loadPolicy(path: string): Policy {
 	const p = parse(readFileSync(path, "utf8")) as Policy;
 	if (!p?.version || !Array.isArray(p.models) || p.models.length === 0) throw new Error(`policy ${path}: needs version and at least one model`);
 	if (!p.models.some((m) => m.id === p.when_routing_is_off)) throw new Error(`policy ${path}: when_routing_is_off must be one of models`);
-	for (const f of p.floors ?? []) f.re = f.paths.map(globToRegExp);
+	for (const f of p.floors ?? []) {
+		if (!f.paths && !f.phase) throw new Error(`policy ${path}: floor ${f.id} needs paths or a phase`);
+		f.re = (f.paths ?? []).map(globToRegExp);
+	}
 	p.floors ??= [];
 	p.step_up ??= [];
 	p.step_down ??= [];
@@ -48,7 +61,8 @@ export function loadPolicy(path: string): Policy {
 export interface Decision {
 	model: string;
 	tier: number;
-	effort: Advice["effort"];
+	/** "session" (keep the level Pi was given) or a raised level. Decided by the policy, not the engine. */
+	effort: string;
 	fired: string[];
 	unmet: string[];
 	/** True when the decision keeps the model that served the last call. */
@@ -63,7 +77,9 @@ function counterMet(when: Record<string, number | string> | undefined, f: Featur
 		turns_without_progress: f.turnsWithoutProgress,
 		edits_to_same_region: f.maxSameRegionEdits,
 		green_turns_in_a_row: f.greenTurnsInARow,
+		exploring_turns: f.exploringTurns,
 		cache: f.cache,
+		phase: f.phase,
 	};
 	return Object.entries(when).every(([k, v]) => (typeof v === "number" ? Number(map[k] ?? 0) >= v : map[k] === v));
 }
@@ -86,15 +102,21 @@ export function applyPolicy(
 	if (pool.length === 0) throw new Error("no policy model has credentials");
 	const tierOf = (id?: string) => p.models.find((m) => m.id === id)?.tier ?? null;
 	const curTier = tierOf(current);
+	const strongest = pool[pool.length - 1].tier;
+	const resolve = (t: TierRef) => (t === "strongest" ? strongest : t);
 
 	let target = advice.tier;
 
 	let steppedUp = false;
+	// A trouble signal (failing tests, failed commands, no progress, same region): rules that move by
+	// tiers. Rules that name a tier (to_tier) move the work to a model; they are not trouble.
+	let troubled = false;
 	for (const r of p.step_up) {
 		if (counterMet(r.when, f)) {
-			target = Math.max(target, (curTier ?? 0) + (r.by_tiers ?? 1));
+			target = Math.max(target, r.to_tier !== undefined ? resolve(r.to_tier) : (curTier ?? 0) + (r.by_tiers ?? 1));
 			fired.push(r.id);
 			steppedUp = true;
+			if (r.to_tier === undefined) troubled = true;
 		}
 	}
 	if (!steppedUp) {
@@ -108,8 +130,10 @@ export function applyPolicy(
 
 	let floorTier = -1;
 	for (const fl of p.floors) {
-		if (f.pathsTouched.some((path) => fl.re?.some((re) => re.test(path)))) {
-			floorTier = Math.max(floorTier, fl.min_tier);
+		const byPath = f.pathsTouched.some((path) => fl.re?.some((re) => re.test(path)));
+		const byPhase = fl.phase !== undefined && fl.phase === f.phase;
+		if (byPath || byPhase) {
+			floorTier = Math.max(floorTier, resolve(fl.min_tier));
 			fired.push(fl.id);
 		}
 	}
@@ -135,5 +159,17 @@ export function applyPolicy(
 		else if (p.no_switch.some((r) => r.id === "HOLD-NO-PAYBACK") && !payback(pick.id)) hold("HOLD-NO-PAYBACK");
 	}
 
-	return { model: pick.id, tier: pick.tier, effort: advice.effort, fired, unmet, stay: pick.id === current };
+	// Effort. Changing a model drops its cache and its thinking; on models that take a per-message
+	// effort marker (Haiku 5.5 in Pi 1.8) changing effort keeps both (eval/smoke/observations/haiku_effort).
+	// So a step-up signal on the strongest model raises effort instead, and effort returns to the
+	// default as soon as no step-up rule fires.
+	let effort = p.effort?.default ?? "session";
+	if (p.effort && troubled && pick.tier === strongest && curTier === strongest) {
+		effort = p.effort.on_step_up_at_strongest;
+		fired.push("UP-EFFORT");
+	} else if (p.effort && f.lastEffort === p.effort.on_step_up_at_strongest && effort !== f.lastEffort) {
+		fired.push("DOWN-EFFORT");
+	}
+
+	return { model: pick.id, tier: pick.tier, effort, fired, unmet, stay: pick.id === current };
 }

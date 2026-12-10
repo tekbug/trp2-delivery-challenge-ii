@@ -16,7 +16,7 @@ import { breakEvenCalls, estimateCall, isWarm, loadPrices, type CallEstimate } f
 import { rulesEngine } from "./engines/rules.ts";
 import type { Engine, Features } from "./engines/types.ts";
 import { applyPolicy, loadPolicy } from "./policy.ts";
-import { emptyTotals, newState, onToolCall, onToolResult, onTurnEnd, type SessionState } from "./state.ts";
+import { emptyTotals, newState, onAssistantMessage, onToolCall, onToolResult, onTurnEnd, phaseOf, resetLedger, switchLosses, type SessionState } from "./state.ts";
 import { TraceWriter } from "./trace.ts";
 
 const ENGINES: Record<string, Engine> = { rules: rulesEngine };
@@ -62,6 +62,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			failingTestRunsInARow: s.failingTestRunsInARow,
 			turnsWithoutProgress: s.turnsWithoutProgress,
 			exploring: s.workStartedTurn === null,
+			phase: phaseOf(s),
+			exploringTurns: s.workStartedTurn === null ? s.turnIndex : 0,
+			lastEffort: s.lastEffort,
 			greenTurnsInARow: s.greenTurnsInARow,
 			maxSameRegionEdits: s.maxSameRegionEdits,
 			switches: s.switches,
@@ -112,15 +115,31 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			// switches are counted in message_end from the model that actually served the call,
 			// so a switch made outside the router (another extension, /model) is counted too (OBS-5)
 			const chosen = d.stay && stayNow ? stayNow : estimateCall(d.model, false, P, n, o, prices);
+			const target = find(ctx, d.model)!;
+			// "session" keeps the level Pi was given (configuration A's default effort); UP-EFFORT raises it.
+			const level = (d.effort === "session" ? thinkingLevel : d.effort) as typeof thinkingLevel;
+			const switched = !d.stay && current !== undefined;
 			pending = {
 				...base,
 				features: f,
 				engine: { name: engine.name, advice },
 				policy: { version: policy.version, fired: d.fired, unmet: d.unmet },
-				decision: { model: d.model, tier: d.tier, effort: thinkingLevel, from: current ?? null, switched: !d.stay && current !== undefined },
+				decision: { model: d.model, tier: d.tier, effort: level, from: current ?? null, switched },
 				estimate: { stay: stayNow, chosen, ...estimates },
 			};
-			return { model: find(ctx, d.model)!, thinkingLevel };
+			// Context integrity: name what this switch loses before it happens. Pi drops thinking that
+			// another model wrote (pi-ai transformMessages); tool calls, results and visible text survive.
+			if (switched) pending.loses = switchLosses(s, d.model, warm ? P : 0);
+			if (d.effort !== s.lastEffort) {
+				const marker = (target as Rec).compat?.supportsMidConvoEffort === true;
+				pending.effort_change = {
+					from: s.lastEffort,
+					to: d.effort,
+					cache: marker ? "kept: Pi sends the level as a per-message effort marker" : "provider-dependent: the level is a request parameter",
+				};
+			}
+			s.lastEffort = d.effort;
+			return { model: target, thinkingLevel: level };
 		},
 	});
 
@@ -160,6 +179,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			latency_s: (now - start) / 1000,
 			ttft_s: firstTokenAt ? (firstTokenAt - start) / 1000 : null,
 		};
+		onAssistantMessage(s, id, Array.isArray(m.content) ? m.content : []);
 		if (s.lastModel !== undefined && s.lastModel !== id) {
 			s.switches += 1;
 			s.turnsSinceSwitch = 0;
@@ -242,7 +262,27 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			tot.calls += 1;
 		}
 		s.perModel.set(id, t);
-		trace.write({ kind: "compaction", session: s.sessionId, call: s.callIndex, reason: event.reason, tokensBefore: entry.tokensBefore ?? null, decision: direct?.decision ?? null, usage });
+		// The summary replaces the history before firstKeptEntryId, thinking blocks included: rebuild the
+		// ledger from what is still in context. Rare, so one pass over the branch is fine here.
+		try {
+			const branch = ctx.sessionManager.getBranch() as Rec[];
+			const ci = branch.findLastIndex((e) => e.type === "compaction");
+			const first = branch.findIndex((e) => e.id === entry.firstKeptEntryId);
+			const keptEntries = first >= 0 ? branch.slice(first, ci > first ? ci : undefined) : [];
+			resetLedger(s, keptEntries.filter((e) => e.type === "message").map((e) => e.message));
+		} catch {
+			resetLedger(s, []);
+		}
+		trace.write({
+			kind: "compaction",
+			session: s.sessionId,
+			call: s.callIndex,
+			reason: event.reason,
+			tokensBefore: entry.tokensBefore ?? null,
+			cache_reset: { model: s.lastModel ?? null, cached_tokens_lost: s.prefixTokens, why: "the summary rewrites the prefix, so the next call on any model starts cold" },
+			decision: direct?.decision ?? null,
+			usage,
+		});
 	});
 
 	pi.on("cache_warming_decision", (event, ctx) => {
@@ -271,7 +311,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		const est = rec.estimate ?? {};
 		const fmt = (e?: CallEstimate) => (e ? `$${e.usd.toFixed(4)}${e.s ? `, ${e.s.toFixed(1)}s` : ""}, cache ${e.cache}` : "n/a");
 		const why = [...(rec.engine?.advice?.why ?? []), ...(rec.policy?.fired ?? [])].join("; ") || d.rule || "";
-		return `call ${rec.call} (${rec.reason}): ${d.switched ? `switched ${d.from} -> ${d.model}` : `stayed on ${d.model}`}. Why: ${why}. Staying: ${fmt(est.stay)}. Chosen: ${fmt(est.chosen)}.`;
+		const lost = rec.loses
+			? ` Lost at the switch: ${rec.loses.thinking_dropped.blocks} thinking blocks (${rec.loses.thinking_dropped.chars} chars) and ${rec.loses.cached_tokens_lost} cached tokens; kept ${rec.loses.kept.tool_calls} tool calls and ${rec.loses.kept.visible_text_chars} chars of visible text.`
+			: "";
+		const eff = rec.effort_change ? ` Effort ${rec.effort_change.from} -> ${rec.effort_change.to} (cache ${rec.effort_change.cache}).` : "";
+		return `call ${rec.call} (${rec.reason}): ${d.switched ? `switched ${d.from} -> ${d.model}` : `stayed on ${d.model}`}, effort ${d.effort}. Why: ${why}. Staying: ${fmt(est.stay)}. Chosen: ${fmt(est.chosen)}.${lost}${eff}`;
 	}
 
 	pi.registerCommand("route", {

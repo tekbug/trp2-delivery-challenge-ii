@@ -4,6 +4,8 @@
 //                                            (brief requirement 9) or only at the next prompt.
 //   PROBE_COMPACT_AT_TURN=<n>                at the end of turn n, trigger a compaction, to see what
 //                                            the next call costs (prefix rebuilt -> cache reset?).
+//   PROBE_THINKING_AT_PROMPT=<n>:<level>,... before prompt n (1-based), call pi.setThinkingLevel(level),
+//                                            to see whether an effort change keeps the provider's cache.
 // Every event is logged to $ROUTER_TRACE_DIR/probe-events.jsonl; the router's own records show
 // which physical model served each call.
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -17,6 +19,27 @@ export default function probe(pi: ExtensionAPI) {
 	const target = process.env.PROBE_SETMODEL_AFTER_TOOL;
 	const compactAt = process.env.PROBE_COMPACT_AT_TURN ? Number(process.env.PROBE_COMPACT_AT_TURN) : null;
 	let switched = false;
+	const thinkingAt = new Map(
+		(process.env.PROBE_THINKING_AT_PROMPT ?? "")
+			.split(",")
+			.filter(Boolean)
+			.map((x) => [Number(x.split(":")[0]), x.split(":")[1]] as const),
+	);
+	let prompts = 0;
+
+	pi.on("before_agent_start", () => {
+		prompts += 1;
+		const level = thinkingAt.get(prompts);
+		log({ ev: "agent_start", prompt: prompts, level: pi.getThinkingLevel() });
+		if (level) {
+			try {
+				pi.setThinkingLevel(level as any);
+				log({ ev: "thinking_level_set", prompt: prompts, level, now: pi.getThinkingLevel() });
+			} catch (e) {
+				log({ ev: "thinking_level_error", error: String(e) });
+			}
+		}
+	});
 
 	pi.on("tool_result", async (event, ctx) => {
 		log({ ev: "tool_result", tool: (event as any).toolName, model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null });
@@ -37,7 +60,10 @@ export default function probe(pi: ExtensionAPI) {
 		log({
 			ev: "request",
 			model: p.model,
+			top_effort: p.output_config?.effort ?? null,
+			thinking: p.thinking ?? null,
 			messages: msgs.map((m) => ({
+				effort: m.output_config?.effort,
 				role: m.role,
 				chars: len(m.content),
 				reasoning_chars: len(m.reasoning_content ?? m.reasoning ?? "") - (m.reasoning_content || m.reasoning ? 0 : 2),

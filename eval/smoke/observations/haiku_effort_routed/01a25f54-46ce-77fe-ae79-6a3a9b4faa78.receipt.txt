@@ -1,0 +1,5 @@
+Copperline router receipt  (policy probe-effort, engine rules, session 01a25f54-46ce-77fe-ae79-6a3a9b4faa78)
+  anthropic/claude-haiku-5-5: 4 calls, $0.0009, 8104 cached / 3729 uncached input, 641 output
+  total: 4 calls, $0.0009, 0 switches
+  cache hit rate: 68.5% of prompt tokens read from cache
+  ESTIMATE, staying on anthropic/claude-haiku-5-5 (configuration A's model): $0.0009 (same tokens re-priced; a pinned run would differ)

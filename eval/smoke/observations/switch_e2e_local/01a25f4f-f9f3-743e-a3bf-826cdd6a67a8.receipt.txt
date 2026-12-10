@@ -1,0 +1,6 @@
+Copperline router receipt  (policy 0.2.0-smoke, engine rules, session 01a25f4f-f9f3-743e-a3bf-826cdd6a67a8)
+  dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m: 1 calls, $0.0000, 0 cached / 1214 uncached input, 405 output
+  llama/flint-v1.1: 4 calls, $0.0000, 5543 cached / 1785 uncached input, 307 output
+  total: 5 calls, $0.0000, 1 switches
+  cache hit rate: 64.9% of prompt tokens read from cache
+  ESTIMATE, staying on llama/flint-v1.1 (configuration A's model): $0.0000 (same tokens re-priced; a pinned run would differ)

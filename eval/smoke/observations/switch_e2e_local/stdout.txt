@@ -1,0 +1,1 @@
+Fixed. The bug: in `mean()`, the division used `values.length + 1` (giving 3 for `[2, 4, 6]` instead of 4). Changed it to `/ values.length;`. Both tests now pass (mean: ✔, clamp: ✔).

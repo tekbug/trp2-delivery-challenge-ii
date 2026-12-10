@@ -1,0 +1,15 @@
+# Probe policy (never used for results): one model, effort forced to "high" by the policy, to check
+# that the level route() returns reaches the provider. Pi is started at --thinking medium, so a
+# "high" marker in the request can only have come from the router.
+version: probe-effort
+models:
+  - { id: anthropic/claude-haiku-5-5, tier: 0 }
+when_routing_is_off: anthropic/claude-haiku-5-5
+limits: { cost_ceiling_per_task_usd: 0.05, latency_target_per_call_s: 60 }
+floors: []
+step_up: []
+step_down: []
+no_switch: []
+effort:
+  default: high
+  on_step_up_at_strongest: high

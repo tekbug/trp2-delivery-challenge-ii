@@ -1,0 +1,5 @@
+Copperline router receipt  (policy 0.1.0, engine rules, session 01a25f4a-9ae7-74a7-9719-f09d00e7a056)
+  anthropic/claude-haiku-5-5: 5 calls, $0.0001, 6870 cached / 18 uncached input, 88 output
+  total: 5 calls, $0.0001, 0 switches
+  cache hit rate: 99.7% of prompt tokens read from cache
+  ESTIMATE, staying on local/hf.co/unsloth/flint-v1.1-gguf:ud-iq2_xxs (configuration A's model): $0.0000 (same tokens re-priced; a pinned run would differ)

@@ -230,6 +230,47 @@ What the records show, to tune before the held-out runs:
   machine's paging adds noise. Dollar estimates matter more on the cloud pool, and tuning will
   measure both.
 
+### Switch quality: effort before model, phases, what a switch loses
+
+Design and reasons: `planning/SWITCH-QUALITY.md`. Three checks, all through Pi:
+
+**1. Changing Haiku's effort keeps the cache** (`eval/smoke/observations/haiku_effort/`, $0.0001).
+One session, five calls; the probe extension sets the thinking level before prompts 3 and 4:
+
+| Call | Effort | Cache read | Cache write |
+|---|---|---|---|
+| 1, 2 (tool call and follow-up) | medium | 1,288 / 1,374 | 0 / 0 |
+| 3 | medium | 1,388 | 0 |
+| 4 | **high** | **1,402** | 0 |
+| 5 | medium | 1,418 | 0 |
+
+Pi 1.8 keeps the top-level `output_config.effort` at `low` and sends the real level as a per-message
+effort marker (Haiku 5.5 is flagged `supportsMidConvoEffort`). That is the same technique OpenCode
+uses (`effort-updates.ts`). A model switch at call 4 would have rewritten the whole prefix and
+dropped Haiku's thinking. So the policy steps up by effort on the strongest model (`UP-EFFORT`).
+
+**2. The router's effort reaches the provider** (`eval/smoke/observations/haiku_effort_routed/`,
+$0.0009). With `probes/policy.effort.yaml` (Haiku only, effort `high`) and Pi started at
+`--thinking medium`, every request carried a `high` marker. Cache reads grew normally (2,165, 2,668,
+3,271) and the task was fixed. The first record shows the change and why the cache survives it:
+`effort_change: {from: session, to: high, cache: "kept: Pi sends the level as a per-message effort marker"}`.
+
+**3. Phases end to end on the local pool** (`eval/smoke/observations/switch_e2e_local/`, free).
+`PI_LOCAL_POOL=1`, policy `0.2.0-smoke`, a two-test JavaScript bug in `sandbox/switch-e2e/`:
+
+| Call | Phase | Model | Rule |
+|---|---|---|---|
+| 0 | exploring | qwen 0.6B (tier 0) | engine advice: read on the cheapest model |
+| 1 | working (qwen had run the tests) | Flint (strongest) | `FLOOR-WORK-PHASE`, a switch |
+| 2, 3 | working | Flint | `FLOOR-WORK-PHASE` (edit, test run) |
+| 4 | verified | Flint | `HOLD-MID-TOOL-SEQUENCE` (no step down mid-sequence) |
+
+The switch record names what was lost: `thinking_dropped: {blocks: 1, chars: 1184, written_by: [qwen]}`,
+`cached_tokens_lost: 1214`, `kept: {tool_calls: 3, visible_text_chars: 0}`. Qwen wrote no visible text
+at all, as Flint did in Harbor run 1 (27,501 chars of thinking, 154 of text in 78 calls). Whatever a
+cheap model concluded is gone at a switch, and only its commands and their output remain. That is why
+the strongest model, not the cheap one, owns the work phase.
+
 ## Commands for these runs
 
 ```bash
@@ -239,4 +280,10 @@ eval/harbor/run.sh smoke-routed eval/datasets/swe-rebench-leaderboard/swe-rebenc
 python3 eval/harbor/summarize_job.py eval/jobs/smoke-routed-local
 node eval/harbor/replay_progress.ts eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl   # in the pi-dev container (Node 22+)
 eval/smoke/cloud_probes.sh
+# switch quality (section above)
+TRACE_DIR=$PWD/eval/smoke/observations/haiku_effort PI_PROBE_EXT=probes/probe-ext.ts PROBE_THINKING_AT_PROMPT=3:high,4:medium \
+  scripts/pi-dev.sh --no-session --provider anthropic --model claude-haiku-5-5 --thinking medium --tools bash \
+  -p "Use the bash tool to run exactly: echo probe-one. Then reply with one word: done." "Reply with one word: again." "Reply with one word: third." "Reply with one word: fourth."
+TRACE_DIR=$PWD/eval/smoke/observations/switch_e2e_local PI_LOCAL_POOL=1 scripts/pi-dev.sh --no-session --model router/auto --tools read,bash,edit \
+  -p "In switch-e2e/, the tests in calc.test.js fail. Find the bug in calc.js and fix it, then run the tests with: cd switch-e2e && node --test"
 ```

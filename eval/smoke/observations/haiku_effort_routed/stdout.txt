@@ -1,0 +1,5 @@
+The bug was in `mean()` in `switch-e2e/calc.js`: it divided by `values.length + 1` instead of `values.length`. So `mean([2, 4, 6])` returned 3 instead of 4.
+
+I changed the divisor to `values.length`. Running `cd switch-e2e && node --test` now passes both tests (`mean` and `clamp`).
+
+`clamp` was already correct, so I left it alone.

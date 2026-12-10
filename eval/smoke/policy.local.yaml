@@ -1,19 +1,20 @@
 # Copperline model routing policy: LOCAL SMOKE-TEST pool.
 #
-# Same rules as router/policy.yaml; only the models differ. Two local models, so the router can be
-# exercised end to end (engine, policy, priced switches, traces, receipt) at no cost and no quota.
-# Tier 0 is a 0.6B probe model, so this pool is for checking the pipeline, never for results.
+# Same rules as router/policy.yaml (v0.2.0); only the models differ. Two local models, so the router
+# can be exercised end to end (engine, policy, phases, priced switches, traces, receipt) at no cost
+# and no quota. Tier 0 is a 0.6B probe model, so this pool is for checking the pipeline, never for
+# results.
 
-version: 0.1.0-smoke
+version: 0.2.0-smoke
 effective: 2026-12-10
 
 models:
   - id: dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m
     tier: 0
-    note: Qwen3 0.6B in Docker Model Runner. Fast, weak; here only so the router has somewhere to step down to.
+    note: Qwen3 0.6B in Docker Model Runner. Fast, weak; here only so the router has somewhere cheap to read the code.
   - id: llama/flint-v1.1
     tier: 1
-    note: Flint 1.1 (2-bit GGUF) on the host's llama.cpp server.
+    note: Flint 1.1 (2-bit GGUF) on the host's llama.cpp server. The strongest model in this pool.
 
 when_routing_is_off: llama/flint-v1.1
 
@@ -21,19 +22,31 @@ limits:
   cost_ceiling_per_task_usd: 2.00     # never plan a call that would push the task past this
   latency_target_per_call_s: 60       # a switch that adds more than this to the next call needs a step-up reason
 
-# Minimum tier for sensitive code, whatever the engine suggests and whatever the task text says.
+# Minimum tier for sensitive code and for sensitive work, whatever the engine suggests and whatever
+# the task text says.
 floors:
   - id: FLOOR-PAYMENTS
     paths: ["payments/**", "**/payments/**"]
-    min_tier: 1
+    min_tier: strongest
     why: Code that moves money is handled by the strongest model.
   - id: FLOOR-AUTH
     paths: ["auth/**", "**/auth/**"]
-    min_tier: 1
+    min_tier: strongest
     why: Authentication and authorisation code is handled by the strongest model.
+  - id: FLOOR-WORK-PHASE
+    phase: working
+    min_tier: strongest
+    why: >-
+      From the first change or test run until the tests pass after a change, the strongest model
+      makes every call. Whoever plans the fix should write it: a model that takes over does not
+      see the reasoning of the model before it.
 
 # When to move to a stronger model.
 step_up:
+  - id: UP-EXPLORED-ENOUGH
+    when: { exploring_turns: 8 }
+    to_tier: strongest
+    why: Eight turns of reading without a change or a test run. The strongest model takes over before the first change.
   - id: UP-FAILING-TESTS
     when: { failing_test_runs_in_a_row: 2 }
     by_tiers: 1
@@ -51,7 +64,19 @@ step_up:
     by_tiers: 1
     why: The same part of a file was edited three times.
 
-# When to move back to a cheaper model. Only at a cold moment, so the move costs no cache.
+# How hard the model thinks. Changing effort on the strongest model keeps its cache and its earlier
+# reasoning; changing model loses both. Measured: eval/smoke/observations/haiku_effort.
+effort:
+  default: session          # the level Pi was started with, the same as configuration A
+  on_step_up_at_strongest: high
+  rules:
+    - id: UP-EFFORT
+      why: A step-up rule fired but the model is already the strongest allowed, so it thinks harder instead.
+    - id: DOWN-EFFORT
+      why: No step-up rule fires any more, so effort goes back to the default.
+
+# When to move back to a cheaper model. Only at a cold moment, so the move costs no cache, and never
+# while a change is untested (FLOOR-WORK-PHASE holds the strongest model until then).
 step_down:
   - id: DOWN-GREEN-AND-COLD
     when: { green_turns_in_a_row: 3, cache: cold }

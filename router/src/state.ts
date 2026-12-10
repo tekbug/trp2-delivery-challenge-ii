@@ -39,6 +39,16 @@ export interface SessionState {
 	turnsWithoutProgress: number;
 	/** Turn of the first edit (edit/write tool or a bash write to the project) or test run; null while exploring. */
 	workStartedTurn: number | null;
+	/** Successful edits to the project so far (edit/write tools and bash writes). */
+	edits: number;
+	/** A test run passed after the last edit. With edits > 0 this is the "verified" phase. */
+	testsPassedSinceEdit: boolean;
+	/** Thinking blocks per model that wrote them. Pi drops another model's thinking at a switch. */
+	reasoning: Map<string, { blocks: number; chars: number }>;
+	/** What every model keeps across a switch: tool calls (with their results) and visible text. */
+	kept: { toolCalls: number; textChars: number };
+	/** Effort the router asked for on the last routed call ("session" = the level Pi was given). */
+	lastEffort: string;
 	greenTurnsInARow: number;
 	maxSameRegionEdits: number;
 	editRegions: Map<string, number>;
@@ -67,6 +77,11 @@ export function newState(sessionId: string): SessionState {
 		failingTestRunsInARow: 0,
 		turnsWithoutProgress: 0,
 		workStartedTurn: null,
+		edits: 0,
+		testsPassedSinceEdit: false,
+		reasoning: new Map(),
+		kept: { toolCalls: 0, textChars: 0 },
+		lastEffort: "session",
 		greenTurnsInARow: 0,
 		maxSameRegionEdits: 0,
 		editRegions: new Map(),
@@ -79,7 +94,59 @@ export function newState(sessionId: string): SessionState {
 	};
 }
 
-const TEST_COMMAND = /\b(pytest|py\.test|tox|nox|unittest|npm (run )?test|yarn test|pnpm test|jest|vitest|mocha|go test|cargo test|mvn test|gradle test|make test|rspec|phpunit)\b/;
+export type Phase = "exploring" | "working" | "verified";
+
+/**
+ * exploring: before the first edit or test run (reading the code).
+ * working:   from then until a test run passes after an edit.
+ * verified:  a test run passed after the last edit. A new edit goes back to working.
+ */
+export function phaseOf(s: SessionState): Phase {
+	if (s.workStartedTurn === null) return "exploring";
+	return s.edits > 0 && s.testsPassedSinceEdit ? "verified" : "working";
+}
+
+/** Add one assistant message to the reasoning ledger. Pi keeps thinking only for the model that wrote it. */
+export function onAssistantMessage(s: SessionState, model: string, content: readonly Record<string, unknown>[]): void {
+	for (const b of content) {
+		if (b.type === "thinking") {
+			const r = s.reasoning.get(model) ?? { blocks: 0, chars: 0 };
+			r.blocks += 1;
+			r.chars += String(b.thinking ?? "").length;
+			s.reasoning.set(model, r);
+		} else if (b.type === "text") s.kept.textChars += String(b.text ?? "").length;
+		else if (b.type === "toolCall") s.kept.toolCalls += 1;
+	}
+}
+
+/** Rebuild the ledger from the messages still in context (after a compaction replaced the rest). */
+export function resetLedger(s: SessionState, messages: readonly { model?: string; provider?: string; role?: string; content?: unknown }[]): void {
+	s.reasoning = new Map();
+	s.kept = { toolCalls: 0, textChars: 0 };
+	for (const m of messages) {
+		if (m.role === "assistant" && Array.isArray(m.content)) onAssistantMessage(s, `${m.provider}/${m.model}`, m.content as Record<string, unknown>[]);
+	}
+}
+
+/** What a switch to `to` loses: thinking written by other models (Pi drops it), and the old model's warm cache. */
+export function switchLosses(s: SessionState, to: string, warmPrefixTokens: number) {
+	let blocks = 0;
+	let chars = 0;
+	const by: string[] = [];
+	for (const [model, r] of s.reasoning) {
+		if (model === to || r.blocks === 0) continue;
+		blocks += r.blocks;
+		chars += r.chars;
+		by.push(model);
+	}
+	return {
+		thinking_dropped: { blocks, chars, written_by: by },
+		cached_tokens_lost: warmPrefixTokens,
+		kept: { tool_calls: s.kept.toolCalls, visible_text_chars: s.kept.textChars },
+	};
+}
+
+const TEST_COMMAND = /\b(pytest|py\.test|tox|nox|unittest|npm (run )?test|yarn test|pnpm test|jest|vitest|mocha|go test|cargo test|mvn test|node --test|gradle test|make test|rspec|phpunit)\b/;
 
 /** Record one finished tool call. Cheap: a few comparisons and one map update. */
 export function onToolResult(s: SessionState, toolName: string, input: Record<string, unknown>, isError: boolean, text: string): void {
@@ -96,7 +163,11 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 		for (const p of writes.paths) s.pathsTouched.add(p);
 		if (writes.edits) {
 			startWork();
-			if (!failed) s.progressThisTurn = true;
+			if (!failed) {
+				s.progressThisTurn = true;
+				s.edits += 1;
+				s.testsPassedSinceEdit = false;
+			}
 		}
 		if (TEST_COMMAND.test(command)) {
 			startWork();
@@ -104,6 +175,8 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 			else {
 				s.failingTestRunsInARow = 0;
 				s.progressThisTurn = true;
+				// a command that both edits and passes tests counts the edit first
+				s.testsPassedSinceEdit = true;
 			}
 		}
 		if (failed) s.failureThisTurn = true;
@@ -112,6 +185,8 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 	if ((toolName === "edit" || toolName === "write") && !isError) {
 		startWork();
 		s.progressThisTurn = true;
+		s.edits += 1;
+		s.testsPassedSinceEdit = false;
 		const path = String(input.path ?? input.file_path ?? "");
 		// Pi 1.8's edit tool sends `edits: [{ oldText, newText }]`; older shapes sent oldText/old_string.
 		const edits = Array.isArray(input.edits) ? (input.edits as Record<string, unknown>[]) : [];
