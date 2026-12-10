@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "dda829bf-a129-42f6-83f1-5ad2046d1238",
+    "task_name": "swe-rebench/joke2k__faker-2309",
+    "trial_name": "joke2k__faker-2309__mvgt4fi",
+    "trial_uri": "file://<repo>/eval/jobs/tune-A-faker-2309/joke2k__faker-2309__mvgt4fi",
+    "task_id": {
+        "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309"
+    },
+    "source": null,
+    "task_checksum": "a0fbe3f21f195c82411f9ac3f37d1b219edab8bd1c9d0af1bd0a593bfc034ca6",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "joke2k__faker-2309__mvgt4fi",
+        "trials_dir": "eval/jobs/tune-A-faker-2309",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "anthropic/claude-sonnet-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "thinking": "medium",
+                "max_turns": 100
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": 4096,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "3f3932f5-057b-45a5-9528-eebf02e084c3",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "claude-sonnet-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 18222,
+        "n_cache_tokens": 13357,
+        "n_output_tokens": 1158,
+        "cost_usd": 0.0250722,
+        "model_usage": {
+            "anthropic/claude-sonnet-5-5": {
+                "n_input_tokens": 18222,
+                "n_cache_tokens": 13357,
+                "n_output_tokens": 1158,
+                "cost_usd": 0.0250722
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-10T12:15:53.073167Z",
+    "finished_at": "2026-12-10T12:19:24.624890Z",
+    "environment_setup": {
+        "started_at": "2026-12-10T12:15:53.102776Z",
+        "finished_at": "2026-12-10T12:15:55.357385Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-10T12:15:55.357465Z",
+        "finished_at": "2026-12-10T12:18:53.458498Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-10T12:18:53.459652Z",
+        "finished_at": "2026-12-10T12:19:11.353518Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-10T12:19:11.722268Z",
+        "finished_at": "2026-12-10T12:19:13.838868Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

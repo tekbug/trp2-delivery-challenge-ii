@@ -77,7 +77,7 @@ eval/harbor/run.sh <config> <task-dir | dataset> [job-name] [extra harbor args]
 | --- | --- | --- |
 | `smoke-stock` | Harbor's own `pi` agent, no router | local Flint through `--base-url` |
 | `smoke-routed` | `copperline_pi:CopperlinePi` | `router/auto` over `eval/smoke/policy.local.yaml` |
-| `A` | `CopperlinePi`, router observing | `anthropic/claude-haiku-5-5` |
+| `A` | `CopperlinePi`, router observing | `anthropic/claude-sonnet-5-5` |
 | `B` | `CopperlinePi`, router observing | `openrouter/recursive/flint-v1.1:free` |
 | `best` | `CopperlinePi` | `router/auto` over `router/policy.yaml` |
 
@@ -279,15 +279,18 @@ same? Design: `planning/SWITCH-QUALITY.md` §5. Stages:
 | Stage | What it does | Cost |
 |---|---|---|
 | `plan` | Picks the calls not served by the counterfactual model and prices them. Phase and rules come from the router's records. | free |
-| `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks Haiku 5.5 for its next step through pi-ai, so compaction and the thinking Pi drops at a switch are as they were in the run | Haiku; the estimate is an upper bound |
+| `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks the strongest model for its next step through pi-ai (Sonnet 5.5 from policy v0.3.0; Haiku 5.5 in the smoke test below), so compaction and the thinking Pi drops at a switch are as they were in the run | the strongest model's; the estimate is an upper bound |
 | `judge` | Sends each pair of steps that differ to Claude Opus 5.5 as A/B (fixed random order per call), asking which is better and how much the worse one would hurt. Message Batches API, half price | Opus |
 | `report` | Agreement and regret by phase, model and rule, with the major regrets listed | free |
 
 Every paid stage prints its estimate and stops at `--max-usd`, and reruns skip finished calls. The
 Haiku estimate allows 1.5x the served model's prompt tokens: Haiku counted 1.23x to 1.44x Flint's
 numbers for the same contexts, and 1.83x on a 1.5K-token first call, where Anthropic's fixed tool-use
-overhead dominates (the 2,000-token output allowance covers such small calls). Only the 2,261-token system-and-tools prefix is shared between
-replays of different calls, so each replay writes most of its context.
+overhead dominates (the 2,000-token output allowance covers such small calls). Calls far apart share
+only the 2,261-token system-and-tools prefix, so such a replay writes most of its context. Adjacent
+calls are cheap: a replay reads the previous replay's context from the cache and writes only the new
+messages, and `--calls 20-25` selects such a run. On Sonnet the plan prices calls 20 to 25 of the
+stock run at $0.22 and all 78 calls at $1.93, mostly output tokens (upper bounds).
 
 **Smoke test** (`eval/audit/out/smoke-stock/`): 6 calls sampled from Harbor run 1, stock Pi on local
 Flint, so every call was a cheap model's. Spend: Haiku replays $0.0196, Opus judge $0.0431 (Batch API;
@@ -307,6 +310,48 @@ later than Haiku would have. This is a 2-bit local quant on a stock run, so it o
 pipeline works. The numbers that set the policy come from the Best tuning runs on the cloud pool,
 where only the exploring calls go to a cheap model.
 
+### Tuning runs
+
+Tuning tasks are drawn from the SWE-rebench leaderboard set with a fixed seed, never chosen by
+hand: `random.Random(20261210).sample(<all task ids but joke2k__faker-2309, sorted>, 4)` gives
+`zauberzeug__nicegui-5858`, `pydata__xarray-10035`, `google__flax-5171` and
+`openforcefield__openff-toolkit-2026`. The first two are used; the others replace a task whose image
+fails. `joke2k__faker-2309` (the smoke-test task) is the third. If the held-out list names a tuning
+task, that task's tuning runs are dropped from every tuning number and RESULTS says so.
+
+| Task | Config | Result | Calls | Cost | Agent time | Notes |
+|---|---|---|---|---|---|---|
+| `joke2k__faker-2309` | A (Sonnet 5.5) | fail (1 of 2 hidden tests) | 5 | $0.0251 | 18 s | Wrote a fix (`action="append"`) and stopped without running the tests. The fix still prepends Faker's own providers, and `test_cli_multiple_includes` expects only the modules given. |
+
+Runs are copied from `eval/jobs/` into `runs/tuning/<task>/<config>/` by `scripts/collect_run.py`.
+
+### Results scripts (`scripts/`)
+
+Every number in RESULTS, FAILURES and CLAIMS comes from one of these, reading `runs/`:
+
+| Script | What it does |
+|---|---|
+| `collect_run.py <job> --config A\|B\|best --split tuning\|heldout` | Copies a Harbor job into `runs/<split>/<task>/<config>/` (result, verifier output, Pi's session, router records), with local paths replaced. Refuses to replace a run without `--force --why`, and logs every replacement in `RERUNS.md`. Best's records also go to `traces/<split>/`. |
+| `make_results.py [--split tuning] [--write RESULTS.md]` | The results tables: pass rate with a 95% Wilson interval, dollars, time, calls, cache hit rate and switches per configuration; one row per task; a fixed "Where Best did worse than A" section; router token totals next to Harbor's. **Exits 1 and writes nothing** if any `HELDOUT.md` id × {A, B, best} is missing or `runs/heldout/` holds a task not in `HELDOUT.md`. |
+| `estimate_check.py [paths]` | The router's estimates against what providers reported, per call: dollars, seconds, cached, uncached and output tokens. Medians per model and for switch calls, and the switch calls off by more than 50%. |
+| `spend.py` | Spend so far per provider from the raw job records and the audit outputs, the room left before the $9 Anthropic stop, and OpenRouter free requests per UTC day. Run it before every task. |
+| `brier.py` | Runs a written detector for each of the 7 predictions in `PREDICTIONS.md` over the runs, prints the evidence for each outcome, and the Brier score. |
+| `explain_decision.ts <trace> [call...] [--draw n --seed s]` | Explains decision records with the same `explain()` that `/route` prints in Pi (`router/src/explain.ts`), plus the signals read and the actual cost. `--draw` picks records at random with a seed, for the interview drill. |
+
+### Engines
+
+`ROUTER_ENGINE` (Harbor: `COPPERLINE_ENGINE`) picks the engine; nothing else changes.
+
+- `rules` (default): hand-written rules over the session's signals; no model call.
+- `jev`: asks a hosted decision model which tier should make the next call, through Pi's
+  classifier API (`ROUTER_CLASSIFIER`, default `openrouter/~typesafe/jev-latest`, 4-second timeout).
+  It sees counts and fixed words only (phase, failure counts, turns spent reading), never task
+  text, paths or output. It is asked again only when those signals change. Effort still comes from
+  the rules engine, and the policy applies its floors and holds to Jev's advice as to any other.
+  Without an answer, it falls back to the rules engine and the record says so.
+  Checked in Pi on the local pool (Thursday): Jev answered "cheapest" (probability 1.00) in
+  3.2 seconds on the first call; OpenRouter recorded no usage for it.
+
 ## Commands for these runs
 
 ```bash
@@ -322,6 +367,13 @@ TRACE_DIR=$PWD/eval/smoke/observations/haiku_effort PI_PROBE_EXT=probes/probe-ex
   -p "Use the bash tool to run exactly: echo probe-one. Then reply with one word: done." "Reply with one word: again." "Reply with one word: third." "Reply with one word: fourth."
 TRACE_DIR=$PWD/eval/smoke/observations/switch_e2e_local PI_LOCAL_POOL=1 scripts/pi-dev.sh --no-session --model router/auto --tools read,bash,edit \
   -p "In switch-e2e/, the tests in calc.test.js fail. Find the bug in calc.js and fix it, then run the tests with: cd switch-e2e && node --test"
+# tuning runs (config A on Sonnet 5.5), then collect and report
+eval/harbor/run.sh A eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 tune-A-faker-2309 --ak max_turns=100
+python3 scripts/collect_run.py eval/jobs/tune-A-faker-2309 --config A --split tuning
+python3 scripts/make_results.py --split tuning
+python3 scripts/spend.py
+python3 scripts/brier.py
+node scripts/explain_decision.ts traces/tuning --draw 5 --seed 7
 # switch audit: plan is free; replay and judge spend, each up to --max-usd
 eval/audit/run.sh --session eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl --out smoke-stock --stage replay --sample 6 --max-usd 0.05
 eval/audit/run.sh --session eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl --out smoke-stock --stage judge --sample 6 --max-usd 0.20

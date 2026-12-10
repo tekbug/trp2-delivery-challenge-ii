@@ -1,0 +1,42 @@
+{
+  "trial": "joke2k__faker-2309__mvgt4fi",
+  "task": "swe-rebench/joke2k__faker-2309",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 2.254609,
+    "agent_setup": 178.101033,
+    "agent": 17.893866,
+    "verifier": 2.1166
+  },
+  "harbor_tokens": {
+    "input": 18222,
+    "cached": 13357,
+    "output": 1158,
+    "usd": 0.0250722
+  },
+  "router": {
+    "calls": 5,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 5,
+        "input": 12,
+        "cacheRead": 13357,
+        "cacheWrite": 4853,
+        "output": 1158,
+        "usd": 0.0250722
+      }
+    },
+    "switches": 0,
+    "compactions": 0,
+    "prompt_tokens": 18222,
+    "cached_tokens": 13357,
+    "cache_hit_rate": 0.7330150367687411,
+    "output_tokens": 1158,
+    "usd": 0.0250722,
+    "rules_fired": {}
+  }
+}
