@@ -35,9 +35,25 @@ export interface Advice {
 	/** 0..1, how sure the engine is. Logged; the policy may ignore it. */
 	confidence: number;
 	why: string[];
+	/** What asking a hosted engine cost, when one was asked (jev). Logged with the decision. */
+	classifier?: { model: string; usd: number; latency_s: number; reused: boolean } | null;
+}
+
+/** A hosted classifier's answer to one choice question: a probability per choice. */
+export interface ClassifyOutcome {
+	model: string;
+	probabilities: Record<string, number>;
+	usd: number;
+	latency_s: number;
+}
+
+/** What the router lends an engine for one call. */
+export interface EngineContext {
+	/** Ask the configured classifier one choice question; null when none is set up, it fails or it is too slow. */
+	classify?: (state: Record<string, number | string | boolean>, question: { instructions: string; criteria: Record<string, string> }) => Promise<ClassifyOutcome | null>;
 }
 
 export interface Engine {
 	name: string;
-	suggest(f: Features): Advice;
+	suggest(f: Features, ctx?: EngineContext): Advice | Promise<Advice>;
 }

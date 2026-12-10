@@ -13,13 +13,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { breakEvenCalls, estimateCall, isWarm, loadPrices, type CallEstimate } from "./cost.ts";
+import { createJevEngine } from "./engines/jev.ts";
 import { rulesEngine } from "./engines/rules.ts";
-import type { Engine, Features } from "./engines/types.ts";
+import type { Engine, EngineContext, Features } from "./engines/types.ts";
+import { explain } from "./explain.ts";
 import { applyPolicy, loadPolicy } from "./policy.ts";
 import { emptyTotals, newState, onAssistantMessage, onToolCall, onToolResult, onTurnEnd, phaseOf, resetLedger, switchLosses, type SessionState } from "./state.ts";
 import { TraceWriter } from "./trace.ts";
 
-const ENGINES: Record<string, Engine> = { rules: rulesEngine };
+const ENGINES: Record<string, () => Engine> = { rules: () => rulesEngine, jev: createJevEngine };
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 type Rec = Record<string, any>;
@@ -29,8 +31,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	const pricesPath = process.env.ROUTER_PRICES ?? here("../prices.json");
 	const traceDir = process.env.ROUTER_TRACE_DIR ?? join(tmpdir(), "copperline-router");
 	const engineName = process.env.ROUTER_ENGINE ?? "rules";
-	const engine = ENGINES[engineName];
-	if (!engine) throw new Error(`copperline-router: unknown engine ${engineName}`);
+	if (!ENGINES[engineName]) throw new Error(`copperline-router: unknown engine ${engineName}`);
+	const engine = ENGINES[engineName]();
+	// The hosted classifier the jev engine asks (Pi's classifier API), and how long it may take.
+	const classifierId = process.env.ROUTER_CLASSIFIER ?? "openrouter/~typesafe/jev-latest";
+	const classifierTimeoutMs = Number(process.env.ROUTER_CLASSIFIER_TIMEOUT_MS ?? 4000);
 	const horizonCalls = Number(process.env.ROUTER_HORIZON_CALLS ?? 10);
 
 	const policy = loadPolicy(policyPath);
@@ -73,12 +78,33 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		};
 	}
 
+	/** Lent to the engine for one call: a classifier it may ask, bounded by a timeout. Never throws. */
+	function engineContext(ctx: ExtensionContext, signal?: AbortSignal): EngineContext {
+		return {
+			classify: async (state, question) => {
+				const model = ctx.modelRegistry.findOfType("classifier", ...split(classifierId));
+				if (!model) return null;
+				const t0 = Date.now();
+				try {
+					const signals = [AbortSignal.timeout(classifierTimeoutMs), ...(signal ? [signal] : [])];
+					const res = await ctx.modelRegistry.classify(model, { state, questions: { tier: { type: "choice", ...question } } }, { signal: AbortSignal.any(signals) });
+					const a = res.answers?.tier;
+					if (res.stopReason !== "stop" || a?.type !== "choice") return null;
+					const cost = (res.usage?.cost ?? {}) as Rec;
+					return { model: classifierId, probabilities: a.probabilities, usd: typeof cost.total === "number" ? cost.total : 0, latency_s: (Date.now() - t0) / 1000 };
+				} catch {
+					return null;
+				}
+			},
+		};
+	}
+
 	pi.registerVirtualModel({
 		provider: "router",
 		id: "auto",
 		name: "Copperline router",
 		thinkingLevels: ["off", "low", "medium", "high"],
-		route(request, ctx) {
+		async route(request, ctx) {
 			const now = Date.now();
 			const thinkingLevel = request.thinkingLevel;
 			const base: Rec = { kind: "decision", session: s.sessionId, call: s.callIndex, reason: request.reason, t_route: now };
@@ -99,7 +125,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			const o = s.lastOutputTokens || 400;
 			const warm = current ? isWarm(current, s, now, prices) : false;
 			const f = features(request.reason, current, warm, P, now);
-			const advice = engine.suggest(f);
+			const advice = await engine.suggest(f, engineContext(ctx, request.signal));
 			const available = new Set(policy.models.map((m) => m.id).filter((id) => find(ctx, id)));
 
 			const stayNow: CallEstimate | null = current ? estimateCall(current, warm, P, n, o, prices) : null;
@@ -303,19 +329,6 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			`  ESTIMATE, staying on ${strongest} (configuration A's model): ${pinnedA === null ? "n/a" : `$${pinnedA.toFixed(4)}`} (same tokens re-priced; a pinned run would differ)`,
 		];
 		return lines.join("\n");
-	}
-
-	function explain(rec: Rec): string {
-		const d = rec.decision ?? {};
-		if (rec.kind === "observe") return `call ${rec.call}: ${d.model} (not routed)`;
-		const est = rec.estimate ?? {};
-		const fmt = (e?: CallEstimate) => (e ? `$${e.usd.toFixed(4)}${e.s ? `, ${e.s.toFixed(1)}s` : ""}, cache ${e.cache}` : "n/a");
-		const why = [...(rec.engine?.advice?.why ?? []), ...(rec.policy?.fired ?? [])].join("; ") || d.rule || "";
-		const lost = rec.loses
-			? ` Lost at the switch: ${rec.loses.thinking_dropped.blocks} thinking blocks (${rec.loses.thinking_dropped.chars} chars) and ${rec.loses.cached_tokens_lost} cached tokens; kept ${rec.loses.kept.tool_calls} tool calls and ${rec.loses.kept.visible_text_chars} chars of visible text.`
-			: "";
-		const eff = rec.effort_change ? ` Effort ${rec.effort_change.from} -> ${rec.effort_change.to} (cache ${rec.effort_change.cache}).` : "";
-		return `call ${rec.call} (${rec.reason}): ${d.switched ? `switched ${d.from} -> ${d.model}` : `stayed on ${d.model}`}, effort ${d.effort}. Why: ${why}. Staying: ${fmt(est.stay)}. Chosen: ${fmt(est.chosen)}.${lost}${eff}`;
 	}
 
 	pi.registerCommand("route", {

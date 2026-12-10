@@ -22,6 +22,7 @@ Configuration (host environment, read when the trial starts):
   COPPERLINE_PRICES   price table            (default router/prices.json)
   COPPERLINE_MODELS   Pi models.json for local providers (optional)
   COPPERLINE_ENGINE   engine name            (default rules)
+  COPPERLINE_CLASSIFIER  classifier for the jev engine (default openrouter/~typesafe/jev-latest)
 """
 
 from __future__ import annotations
@@ -90,6 +91,7 @@ class CopperlinePi(Pi):
             "ROUTER_PRICES": f"{REMOTE_ROUTER}/prices.json",
             "ROUTER_TRACE_DIR": trace_dir,
             "ROUTER_ENGINE": os.environ.get("COPPERLINE_ENGINE", "rules"),
+            "ROUTER_CLASSIFIER": os.environ.get("COPPERLINE_CLASSIFIER", "openrouter/~typesafe/jev-latest"),
         }
         for key in KEY_NAMES:
             if os.environ.get(key):
