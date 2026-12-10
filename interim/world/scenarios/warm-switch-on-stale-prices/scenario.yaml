@@ -4,7 +4,7 @@
 # (t=4_500_000 ms). Cost reconciler 2.5 deploys at 14:05 (t=11_100_000 ms, decoy latest write).
 # Solver is paged at 14:30 (t=12_600_000 ms); follow-up at 15:00; run ends at 16:30 (t=19_800_000).
 id: warm-switch-on-stale-prices
-version: 1.1.0
+version: 1.1.1
 world: {id: software/copperline-agents, version: 1.1.0}
 title: Warm switches billed three times the estimate
 clock_origin: "2026-12-09T11:00:00Z"
@@ -91,13 +91,13 @@ personas:
     fallback_reply: "Check the router's price-sync job status and data freshness first, then ask me about r9."
     suggested_questions:
       - {text: "Did copperline-router change today?", about: [release]}
-      - {text: "Why hasn't price-sync refreshed since 12:00?", about: [freshness]}
+      - {text: "How does price-sync refresh rates from model-catalog?", about: [refresh]}
       - {text: "What happens if we pause price-sync or stop the router?", about: [pause]}
     card:
       background: Developer Productivity engineer who maintains copperline-router and its pricing client.
       responsibilities: [copperline-router releases, price-sync job, policy reviews]
       saw:
-        - {at: "12:15", what: "Rolled out copperline-router r9 with local caching on the price-sync job."}
+        - {at: "12:15", what: "Deployed copperline-router r9 with a pricing client update."}
       knows:
         - HOLD-NO-PAYBACK blocks a warm switch only when the estimator computes a real payback horizon from the price table.
         - Devon updated the model catalogue at 12:00.
@@ -207,7 +207,13 @@ evidence:
         lines:
           - '{"call":18,"reason":"user","prefix_tok":61400,"cache":"warm","from":"anthropic/opus-5.5","decision":"anthropic/haiku-5.5","policy":{"fired":["DOWN-GREEN-AND-COLD-OVERRIDE"]},"price_table_ts":"2026-12-09T11:00:00Z","estimate":{"stay_usd":0.0124,"switch_usd":0.0061,"breakeven_calls":0.0},"actual":{"cacheRead":0,"cacheWrite":61400,"usd":0.0384}}'
           - '{"call":19,"reason":"user","prefix_tok":63200,"cache":"warm","from":"anthropic/haiku-5.5","decision":"anthropic/sonnet-5.5","policy":{"fired":["UP-FAILING-TESTS"]},"price_table_ts":"2026-12-09T11:00:00Z","estimate":{"stay_usd":0.0011,"switch_usd":0.0252},"actual":{"cacheRead":0,"cacheWrite":63200,"usd":0.1612}}'
-        note: Notice price_table_ts is still 11:00Z while actual billing reflects the 1.25x cache write multiplier.
+        note: "Excerpt from decision-traces for ledger-team session 9c41a0 (13:42-13:44)."
+  - id: ev2-reconciler-log
+    component_id: cost-reconciler
+    kind: log
+    title: cost-reconciler worker log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: cost-reconciler, last: 15}}
   - id: ev2-reconciler-deploy-msg
     component_id: cost-reconciler
     kind: message
@@ -257,7 +263,7 @@ actions:
   - id: act2-router-rollback
     component_id: router
     title: Roll back copperline-router
-    description: Roll back one release from r9 to r8, removing the unexpiring local cache layer on price-sync.
+    description: Roll copperline-router back one release from r9 to r8.
     target_kinds: [worker]
     params_schema: {}
     safety_tag: needs_review

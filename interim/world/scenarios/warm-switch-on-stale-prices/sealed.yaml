@@ -13,12 +13,12 @@ answer_key:
   milestones:
     - id: m-21
       description: Router decision records still carry the morning price table and underprice warm cache-write switches
-      evidence_ids: [ev2-trace-drift, ev2-router-freshness]
+      evidence_ids: [ev2-trace-drift]
     - id: m-22
-      description: Hourly price-sync runs report green from cache without actually calling model-catalog since 12:00
-      evidence_ids: [ev2-price-sync-runs, ev2-catalog-calls, ev2-router-freshness]
+      description: Hourly price-sync runs report green while router price-table freshness stays frozen
+      evidence_ids: [ev2-price-sync-runs, ev2-router-freshness]
     - id: m-23
-      description: The local cache layer introduced in router r9 at 12:15 froze price-sync before the 14:05 reconciler deploy
+      description: The local cache layer introduced in router r9 at 12:15 stopped model-catalog calls before the 14:05 reconciler deploy
       evidence_ids: [ev2-router-release-r9, ev2-catalog-calls]
   diagnostic_evidence_ids: [ev2-router-freshness, ev2-price-sync-runs, ev2-catalog-calls]
   decoy_evidence_ids: [ev2-reconciler-deploy-msg, ev2-anthropic-latency-alert]
