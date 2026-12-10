@@ -1,0 +1,42 @@
+{
+  "trial": "zauberzeug__nicegui-5858__qJEKbo9",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 22.35146,
+    "agent_setup": 135.414852,
+    "agent": 22.261119,
+    "verifier": 91.330364
+  },
+  "harbor_tokens": {
+    "input": 50729,
+    "cached": 38749,
+    "output": 1936,
+    "usd": 0.0531789
+  },
+  "router": {
+    "calls": 5,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 5,
+        "input": 12,
+        "cacheRead": 38749,
+        "cacheWrite": 11968,
+        "output": 1936,
+        "usd": 0.0531789
+      }
+    },
+    "switches": 0,
+    "compactions": 0,
+    "prompt_tokens": 50729,
+    "cached_tokens": 38749,
+    "cache_hit_rate": 0.7638431666305269,
+    "output_tokens": 1936,
+    "usd": 0.0531789,
+    "rules_fired": {}
+  }
+}

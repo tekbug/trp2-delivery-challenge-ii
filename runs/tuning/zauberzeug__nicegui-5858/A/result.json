@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "8a8e05d7-2654-4016-86a7-1789be707021",
+    "task_name": "swe-rebench/zauberzeug__nicegui-5858",
+    "trial_name": "zauberzeug__nicegui-5858__qJEKbo9",
+    "trial_uri": "file://<repo>/eval/jobs/tune-A-zauberzeug__nicegui-5858/zauberzeug__nicegui-5858__qJEKbo9",
+    "task_id": {
+        "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/zauberzeug__nicegui-5858"
+    },
+    "source": null,
+    "task_checksum": "7a429701a496ad38c3c14dcc683dc4d1080f0023ceb9613d5f4fa16ac17214f3",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/zauberzeug__nicegui-5858",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "zauberzeug__nicegui-5858__qJEKbo9",
+        "trials_dir": "eval/jobs/tune-A-zauberzeug__nicegui-5858",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "anthropic/claude-sonnet-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "thinking": "medium",
+                "max_turns": 100
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": 4096,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "1f7f8d0b-1e1d-4495-a9f8-6b1493ca9049",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "claude-sonnet-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 50729,
+        "n_cache_tokens": 38749,
+        "n_output_tokens": 1936,
+        "cost_usd": 0.0531789,
+        "model_usage": {
+            "anthropic/claude-sonnet-5-5": {
+                "n_input_tokens": 50729,
+                "n_cache_tokens": 38749,
+                "n_output_tokens": 1936,
+                "cost_usd": 0.0531789
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-10T12:36:48.127199Z",
+    "finished_at": "2026-12-10T12:41:30.632716Z",
+    "environment_setup": {
+        "started_at": "2026-12-10T12:36:48.165231Z",
+        "finished_at": "2026-12-10T12:37:10.516691Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-10T12:37:10.516795Z",
+        "finished_at": "2026-12-10T12:39:25.931647Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-10T12:39:25.931987Z",
+        "finished_at": "2026-12-10T12:39:48.193106Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-10T12:39:48.505832Z",
+        "finished_at": "2026-12-10T12:41:19.836196Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

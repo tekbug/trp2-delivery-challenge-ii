@@ -322,6 +322,11 @@ task, that task's tuning runs are dropped from every tuning number and RESULTS s
 | Task | Config | Result | Calls | Cost | Agent time | Notes |
 |---|---|---|---|---|---|---|
 | `joke2k__faker-2309` | A (Sonnet 5.5) | fail (1 of 2 hidden tests) | 5 | $0.0251 | 18 s | Wrote a fix (`action="append"`) and stopped without running the tests. The fix still prepends Faker's own providers, and `test_cli_multiple_includes` expects only the modules given. |
+| `zauberzeug__nicegui-5858` | A (Sonnet 5.5) | fail (both target tests pass; `test_init`, which passed before, now fails) | 5 | $0.0532 | 22 s | Added `on_resize` to `ui.xterm` and stopped, saying it had run nothing. |
+| `pydata__xarray-10035` | A (Sonnet 5.5) | not run: the image pull timed out on DNS (`auth.docker.io`) | - | - | - | Infrastructure; rerun once the image is pulled. |
+
+**Pattern so far:** at thinking `medium`, Sonnet 5.5 writes a plausible fix in 5 calls and ends its turn
+without running any test, in both tasks that ran. Both misses would likely have shown up in a test run.
 
 Runs are copied from `eval/jobs/` into `runs/tuning/<task>/<config>/` by `scripts/collect_run.py`.
 
