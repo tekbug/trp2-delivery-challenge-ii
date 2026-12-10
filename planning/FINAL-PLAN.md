@@ -38,7 +38,7 @@ Decided Thursday afternoon: Claude Sonnet 5.5 replaces Haiku 5.5 as tier 2 and a
 
 - **Prices** (per million tokens): $2 input, $0.10 cache read, $2.50 cache write (5 minutes), $10 output. No long-context step.
 - **Estimate:** §2.3's assumptions give **$1.18 a task** for A on Sonnet (1.8M cached × $0.10 + 200K written × $2.50 + 50K output × $10), about 17× Haiku.
-- **Measured:** A's first tuning task (`joke2k__faker-2309`) took 5 calls and **$0.025**. Sonnet wrote a fix in 18 seconds and stopped without running the tests; 1 of the 2 hidden tests failed. One short task says nothing about the mean, so the other tuning tasks set the number.
+- **Measured (3 tuning tasks, config A):** 5 calls each, **$0.025, $0.053 and $0.045**, mean **$0.041** a task, about 1/30 of the $1.18 estimate. 1 of 3 passed (`xarray-10035`). Sonnet at `medium` never ran the test suite; it passed only where it ran the issue's example. Three short tasks are a small sample, so keep a margin.
 - **What the credit covers:** $8.91 left before the $9 stop (`scripts/spend.py`). At $1.18 for A plus about half that again for Best's Sonnet calls, that is about 5 held-out tasks. **The held-out count is set after tuning, from measured costs**, and `scripts/spend.py` is checked before every task.
 - **Fallback:** Sonnet through OpenRouter (`anthropic/claude-sonnet-5.5`, the same price) from the OpenRouter credit, decided before the held-out runs, never during them.
 

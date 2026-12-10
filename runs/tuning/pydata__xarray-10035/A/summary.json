@@ -1,0 +1,42 @@
+{
+  "trial": "pydata__xarray-10035__4VSN6ko",
+  "task": "swe-rebench/pydata__xarray-10035",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 473.470688,
+    "agent_setup": 180.276862,
+    "agent": 50.851571,
+    "verifier": 19.276179
+  },
+  "harbor_tokens": {
+    "input": 29742,
+    "cached": 22166,
+    "output": 2354,
+    "usd": 0.0446906
+  },
+  "router": {
+    "calls": 5,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 5,
+        "input": 12,
+        "cacheRead": 22166,
+        "cacheWrite": 7564,
+        "output": 2354,
+        "usd": 0.0446906
+      }
+    },
+    "switches": 0,
+    "compactions": 0,
+    "prompt_tokens": 29742,
+    "cached_tokens": 22166,
+    "cache_hit_rate": 0.745276040615964,
+    "output_tokens": 2354,
+    "usd": 0.0446906,
+    "rules_fired": {}
+  }
+}
