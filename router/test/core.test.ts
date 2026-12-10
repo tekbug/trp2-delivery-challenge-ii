@@ -81,6 +81,7 @@ const f = (over: Partial<Features> = {}): Features => ({
 	failedCommandsInARow: 0,
 	failingTestRunsInARow: 0,
 	turnsWithoutProgress: 0,
+	exploring: false,
 	greenTurnsInARow: 0,
 	maxSameRegionEdits: 0,
 	switches: 0,

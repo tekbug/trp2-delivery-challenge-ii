@@ -45,7 +45,7 @@ step_up:
   - id: UP-NO-PROGRESS
     when: { turns_without_progress: 5 }
     by_tiers: 1
-    why: Five turns without a passing test or a successful edit.
+    why: Five turns without a passing test or a successful edit (bash edits count), counted from the first edit or test run, so reading the code first is not a lack of progress.
   - id: UP-SAME-REGION
     when: { edits_to_same_region: 3 }
     by_tiers: 1

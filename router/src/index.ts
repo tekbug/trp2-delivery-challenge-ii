@@ -61,6 +61,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			failedCommandsInARow: s.failedCommandsInARow,
 			failingTestRunsInARow: s.failingTestRunsInARow,
 			turnsWithoutProgress: s.turnsWithoutProgress,
+			exploring: s.workStartedTurn === null,
 			greenTurnsInARow: s.greenTurnsInARow,
 			maxSameRegionEdits: s.maxSameRegionEdits,
 			switches: s.switches,

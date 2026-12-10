@@ -14,6 +14,8 @@ export interface Features {
 	failedCommandsInARow: number;
 	failingTestRunsInARow: number;
 	turnsWithoutProgress: number;
+	/** True until the first edit or test run; turnsWithoutProgress stays 0 until then. */
+	exploring: boolean;
 	greenTurnsInARow: number;
 	maxSameRegionEdits: number;
 	switches: number;

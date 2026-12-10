@@ -199,12 +199,32 @@ Same task, `copperline_pi:CopperlinePi` on `router/auto` over the local smoke po
 
 What the records show, to tune before the held-out runs:
 
-- **Exploration reads as no progress.** `turns_without_progress` counts up from the first turn,
-  because only a passing test or a successful edit resets it, and the first turns of a SWE task are
-  reading code. The engine advised tier 3 from turn 4 and `UP-NO-PROGRESS` fired on every call from
-  turn 5. Here tier 1 was already the top, so nothing changed; with the real pool, nearly every
-  task would step up to Haiku within five turns, and Best would cost about what A does. The counter
-  should not start before the first edit or test run, or reading new files should count as progress.
+- **Exploration read as no progress (fixed).** `turns_without_progress` counted up from the first
+  turn, because only a passing test or a successful edit reset it, and the first turns of a SWE task
+  are reading code. The engine advised tier 3 from turn 4 and `UP-NO-PROGRESS` fired on every call
+  from turn 5; with the real pool, nearly every task would have stepped up to Haiku within five
+  turns. Two causes, both fixed in `router/src/state.ts`:
+  1. The counter ran during exploration. It now starts at the first edit or test run.
+  2. Edits made through bash were invisible. In run 1 Flint made all 78 tool calls with `bash`,
+     its fix included (Python heredocs that rewrite files, a redirect into `tests/`), so the router
+     never saw an edit. `router/src/shell.ts` now finds bash writes to project files (redirects,
+     `tee`, `sed -i`, `cp`/`mv`, `patch`/`git apply`, scripts that open files for writing; writes
+     under `/tmp` are scratch). They count as edits and as progress, and their paths reach the
+     floors, which bash edits also bypassed before.
+
+  Replaying both sessions' tool calls through old and new rules (`eval/harbor/replay_progress.ts`):
+
+  | Session | Turns | Work starts | `UP-NO-PROGRESS` fires, old rule | New rule |
+  |---|---|---|---|---|
+  | run 1 (stock, full task) | 78 | turn 28 (bash edit of `faker/cli.py`) | 51 turns (4–35, 42–55, 62–64, 74–75) | 19 turns (42–55, 62–64, 74–75) |
+  | run 2 (routed, 12-turn cap) | 13 | never (all reading) | 9 turns (4–12) | 0 |
+
+  The new rule still fires in run 1 after the fix was in, while Flint re-ran the CLI for 14 turns
+  without editing or passing a test: a real sign it was not converging. The shell detector found
+  exactly the three project edits in run 1 and none of its scratch writes.
+  Fixed alongside: Pi 1.8's edit tool sends `edits: [{oldText, newText}]`, but edit regions were
+  keyed on a top-level `oldText`, so every edit to a file counted as the same region and
+  `UP-SAME-REGION` would have fired after any three edits to one file.
 - **Seconds estimates are rough.** Estimated vs actual latency per call ranged from 17.6 s vs 4.5 s
   to 0.8 s vs 20.4 s. They use the previous call's output length as the next call's, and this
   machine's paging adds noise. Dollar estimates matter more on the cloud pool, and tuning will
@@ -217,5 +237,6 @@ scripts/llama-flint.sh
 eval/harbor/run.sh smoke-stock  eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 smoke-stock-local-flint
 eval/harbor/run.sh smoke-routed eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 smoke-routed-local --ak max_turns=12
 python3 eval/harbor/summarize_job.py eval/jobs/smoke-routed-local
+node eval/harbor/replay_progress.ts eval/smoke/harbor/smoke-stock-local-flint/pi-session.jsonl   # in the pi-dev container (Node 22+)
 eval/smoke/cloud_probes.sh
 ```
