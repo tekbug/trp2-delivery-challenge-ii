@@ -175,6 +175,31 @@ v0.4.0 was replaced by v0.5.0 (E4) before any held-out run.
 prompt, which is close to A plus a few seconds. Whether Best saves anything depends on Saturday's
 models doing real work before they stop.
 
-**Results (router v0.5.0, local pool):** pending. The `subtask_start` record in each run shows which
-spec wording it used: the faker run may have started before commit `86be59b`, which made an
-empty-work spec the bare task.
+**Results (router v0.5.0, local pool; one run per task; jobs `tune-best-local-<task>`):**
+
+| Task | A | Best v0.4.0 | Best v0.5.0 |
+|---|---|---|---|
+| faker-2309 | fail, $0.025, 5 calls | fail, $0.017, 5 calls | fail, $0.020: Qwen 1 call, sub-task 4 |
+| nicegui-5858 | fail, $0.053, 5 calls | fail, $0.044, 5 calls | fail, $0.033: Qwen 1 call, sub-task 5 (one a failed DNS lookup, retried) |
+| xarray-10035 | pass, $0.045, 5 calls | pass, $0.041, 8 calls | pass, $0.073: Qwen 1 call, sub-task 10 |
+
+- **The sub-task ran in every task:** the child process ran, finished, and was recorded. Qwen answered the
+  first call in prose each time, so each spec was exactly the parent's task text (checked against the
+  session file), and the child got A's prompt.
+- **Best v0.5.0 is A plus one free Qwen call.** Pass/fail matches A on all three tasks. The cost moved
+  between -38% and +62% of A's. Since the model and the prompt were the same as A's, that spread is
+  Sonnet's own run-to-run variance. **It is the noise floor for any cost claim made from one run per
+  task,** and RESULTS.md and CLAIMS.md use it.
+- **First-call estimate against actual:**
+
+  | Task | Estimate | Actual |
+  |---|---|---|
+  | faker | $0.0097 | $0.0052 |
+  | xarray | $0.0102 | $0.0081 |
+  | nicegui | $0.0119 | none (its first call failed) |
+
+  The estimate starts from the parent's first prompt in Qwen's tokens: 1,619 and 2,550 tokens, where
+  Sonnet counted 2,726 and 3,797. It also guesses the reply length from Qwen's last answer: 566 and 386
+  tokens, where Sonnet wrote 154 and 178. The two errors partly cancel. The records hold both numbers.
+- **Harbor's totals hold only Qwen's call.** The child ran in its own process, as expected
+  (`make_results.py`, last column of the reconciliation table).
