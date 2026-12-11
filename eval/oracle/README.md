@@ -1,0 +1,21 @@
+# Oracle runs: can each held-out task pass here at all?
+
+Harbor's `oracle` agent applies each task's reference fix and runs the verifier, with no model
+(`eval/harbor/run.sh oracle <task> <job>`). A task the oracle fails here cannot be passed by any
+configuration on this machine, so its result says nothing about routing.
+
+| Task | Oracle | Oracle: target tests passed | A | A: target tests passed |
+|---|---|---|---|---|
+| copier-org__copier-2646 | pass | 1/1 | pass | 1/1 |
+| nesquena__hermes-webui-330_interface | pass | 4/4 | fail | 1/4 |
+| olofk__fusesoc-776_interface | pass | 1/1 | pass | 1/1 |
+| pyinfra-dev__pyinfra-1679_interface | pass | 3/3 | fail | 2/3 |
+| sigma67__ytmusicapi-909_interface | **fail** | 22/25 | fail | 22/25 |
+
+`sigma67__ytmusicapi-909_interface` fails with the reference fix. Its three failing target tests call
+the live YouTube Music service, and the responses lack the page content the tests read
+(`KeyError: 'contents'`). The same three tests fail for A, with the same errors. On this machine the
+task is unpassable for A, B and Best alike.
+
+Each `heldout/<task>/` folder holds the oracle's verifier `report.json`, its `reward.txt`, and the
+Harbor job it came from (`SOURCE.txt`). A's reports are in `runs/heldout/<task>/A/verifier/`.

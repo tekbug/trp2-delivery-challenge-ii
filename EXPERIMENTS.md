@@ -203,3 +203,26 @@ models doing real work before they stop.
   tokens, where Sonnet wrote 154 and 178. The two errors partly cancel. The records hold both numbers.
 - **Harbor's totals hold only Qwen's call.** The child ran in its own process, as expected
   (`make_results.py`, last column of the reconciliation table).
+
+## E5. Oracle on the held-out tasks (Sat 12 Dec, just after midnight)
+
+**Why:** A's three held-out fails looked different from each other. On `ytmusicapi`, the failing target
+tests call the live YouTube Music service and break on its responses (`KeyError: 'contents'`). Before
+reading any held-out result as a routing result, check that each task can pass in this environment at
+all.
+
+**How:** Harbor's `oracle` agent (`run.sh oracle`) applies the reference fix, with no model and at no
+cost. Results are in `eval/oracle/`.
+
+**Results:**
+- **Passable here:** 4 of 5 tasks. The oracle passes hermes-webui, pyinfra, copier and fusesoc.
+- **Not passable here:** `ytmusicapi-909` fails even with the reference fix, on the same 3 of 25 target
+  tests as A, with the same errors.
+- **A's score in context:** A passed 2 of the 4 passable tasks. On `ytmusicapi`, A passed every target
+  test that the reference fix passed (22 of 25).
+
+**What changes:**
+- **RESULTS.md:** reports all five tasks as run, marks `ytmusicapi` as unpassable here, and gives each
+  configuration's pass rate over the 4 passable tasks beside the rate over all 5.
+- **What does not change:** no task is dropped, swapped or rerun to change a result. HELDOUT.md is the
+  list.
