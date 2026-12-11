@@ -115,6 +115,7 @@ blocks a move to a stronger model.
 A sub-task runs in a fresh Pi process on the model the rule names. It gets a written spec and none
 of the session's history. The spec holds the task, word for word, and what has been done in the
 workspace: files read, files changed, and the last commands, each marked as having passed or failed.
+If nothing has been done yet, the spec is the task alone, exactly as configuration A's model gets it.
 It holds no advice about how to do the task, because configuration A gets none. The parent session
 waits for the child, gets nothing added to it, and then ends.
 

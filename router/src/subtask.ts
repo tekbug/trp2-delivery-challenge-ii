@@ -46,7 +46,8 @@ const list = (xs: string[]) => (xs.length <= MAX_LISTED ? xs.join(", ") : `${xs.
 /**
  * The child's whole prompt: the task, then what has already happened in the workspace. The second
  * part stops the child from rediscovering, or undoing without knowing, what the parent did. Like the
- * parent's own context, it holds no hint about how to do the task: configuration A gets none.
+ * parent's own context, it holds no hint about how to do the task: configuration A gets none. If
+ * nothing has happened yet, the spec is the task alone, word for word.
  */
 export function buildSpec(f: SpecFacts): string {
 	const done: string[] = [];
@@ -56,13 +57,9 @@ export function buildSpec(f: SpecFacts): string {
 		done.push(`- Commands run: ${f.commandsRun} (${f.commandsFailed} failed). The last ${f.commands.length}:`);
 		for (const c of f.commands) done.push(`  - ${c.failed ? "failed" : "ok"}: ${c.command}`);
 	}
-	return [
-		f.task.trim(),
-		"",
-		"---",
-		"Work on this task has already started in this workspace. What has been done so far:",
-		...(done.length ? done : ["- Nothing yet: no file was read or changed, and no command was run."]),
-	].join("\n");
+	// Nothing done yet: the child gets the task exactly as configuration A's model got it.
+	if (!done.length) return f.task;
+	return [f.task.trim(), "", "---", "Work on this task has already started in this workspace. What has been done so far:", ...done].join("\n");
 }
 
 export interface Usage {

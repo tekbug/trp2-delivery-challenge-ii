@@ -180,7 +180,7 @@ test("SUBTASK-EARLY-STOP: a cheap model that answers in prose hands the task to 
 	assert.equal(`${child.args[child.args.indexOf("--provider") + 1]}/${child.args[child.args.indexOf("--model") + 1]}`, STRONG);
 	assert.equal(child.args[child.args.indexOf("--thinking") + 1], "medium", "at the session's effort");
 	assert.ok(child.args.includes("--print") && child.args.includes("json"));
-	assert.ok(child.input.startsWith(TASK), "the spec starts with the task, verbatim, on stdin");
+	assert.equal(child.input, TASK, "nothing was done yet, so the spec is the task alone, verbatim, on stdin");
 	assert.ok(!child.args.some((a: string) => a.includes(TASK)), "the task stays out of argv");
 	assert.equal(child.subtaskOf, "t-session");
 	const recs = h.records();
