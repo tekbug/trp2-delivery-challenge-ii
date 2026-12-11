@@ -63,9 +63,18 @@ def integrity(split: str, runs: list[Run], ids: list[str] | None) -> list[str]:
     return problems
 
 
+def oracle_fails(split: str) -> set[str]:
+    """Tasks whose reference fix fails here (eval/oracle/<split>/<task>/report.json): no configuration can pass them."""
+    base = ROOT / "eval" / "oracle" / split
+    if not base.exists():
+        return set()
+    return {d.name for d in base.iterdir() if (d / "report.json").exists() and not json.loads((d / "report.json").read_text()).get("resolved")}
+
+
 def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | None) -> str:
     by = {(r.task, r.config): r for r in runs}
     tasks = ids if ids is not None else sorted({r.task for r in runs})
+    unpassable = oracle_fails(split) & set(tasks)
     L: list[str] = []
     if banner:
         L += [f"> **{banner}**", ""]
@@ -91,6 +100,11 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
             f"| {secs(sum(times) / len(times)) if times else 'n/a'} | {sum(t['calls'] for t in tot) / n if n else 0:.1f} | {pct(cached / prompt) if prompt else 'n/a'} "
             f"| {sum(t['switches'] for t in tot) / n if n else 0:.1f} | {sum(1 for r in rs if r.exception)} |"
         )
+    if unpassable:
+        L += ["", f"Not passable here (Harbor's oracle, which applies the reference fix, fails them: `eval/oracle/`): "
+              + ", ".join(sorted(unpassable)) + ". Over the other " + str(len(tasks) - len(unpassable)) + " tasks: "
+              + "; ".join(f"{c} {sum(by[(t, c)].passed for t in tasks if t not in unpassable and (t, c) in by)}/"
+                          f"{sum(1 for t in tasks if t not in unpassable and (t, c) in by)}" for c in CONFIGS) + "."]
     if summary["A"]["usd"] > 0 and summary["best"]["n"]:
         L += ["", f"Best cost {pct(summary['best']['usd'] / summary['A']['usd'])} of A's dollars and passed {summary['best']['k']} tasks to A's {summary['A']['k']}."]
 
@@ -106,7 +120,7 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
                 cells.append("**missing**")
                 continue
             tt = r.totals()
-            mark = "pass" if r.passed else ("infra fail" if r.exception else "fail")
+            mark = "pass" if r.passed else ("infra fail" if r.exception else ("fail (not passable here)" if t in unpassable else "fail"))
             cells.append(f"{mark}, {money(tt['usd'])}, {tt['calls']} calls")
         b = by.get((t, "best"))
         if b:
@@ -127,6 +141,9 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
             worse.append(f"- {t}: A passed, Best failed{' (' + b.exception + ')' if b.exception else ''}.")
         elif b.totals()["usd"] > a.totals()["usd"]:
             worse.append(f"- {t}: Best cost more than A ({money(b.totals()['usd'])} vs {money(a.totals()['usd'])}).")
+    unpaired = [t for t in tasks if (t, "A") not in by or (t, "best") not in by]
+    if unpaired:  # never say "no task" about tasks that have no pair to compare
+        worse.append(f"- Not compared, A or Best has no run: {', '.join(unpaired)}.")
     L += ["", f"### Where Best did worse than A ({split})", ""] + (worse or ["- No task: Best passed every task A passed, at no more than A's cost."])
 
     # D4 (planning/PAPER-NOTES.md): split each Best run into the two places it can lose to A.
