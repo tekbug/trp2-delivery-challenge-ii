@@ -53,10 +53,9 @@ B and Best are tuned tonight on local stand-ins, and Sonnet stays the strongest 
 Whatever E1 decides is checked again on the OpenRouter pool on Saturday, before the held-out B and Best
 runs.
 
-**Risk to watch:** the router does not check context windows. After the tests pass, `DOWN-GREEN-AND-COLD`
-can move a long session from Sonnet (1M context) to a 32K local model. The traces will show whether this
-happens. If it does, it goes in KNOWN_GAPS.md, along with whether the same can happen on the OpenRouter
-pool.
+**Risk found and fixed:** the router did not check context windows. After the tests pass,
+`DOWN-GREEN-AND-COLD` could move a long session from Sonnet (1M context) to a 32K local model. Fixed in
+E3 by `SKIP-CONTEXT-FIT`, which applies to the OpenRouter pool too.
 
 **First results (router v0.3.0):** Best ended all three tasks after **one call**. Qwen, on the first
 call, answered in prose without calling a tool. Pi took that as the end of the task, so Sonnet never saw
