@@ -10,6 +10,10 @@
 #   A              pinned to anthropic/claude-sonnet-5-5, router observing
 #   B              pinned to openrouter/recursive/flint-v1.1:free, router observing
 #   best           router/auto with router/policy.yaml
+#   B-local        pinned to local Flint (llama-server), router observing, eval/tuning-local pool
+#   best-local     router/auto over eval/tuning-local (qwen3-0.6b, local Flint, Sonnet 5.5)
+#                  B-local and best-local stand in for B and best until the OpenRouter credit is in;
+#                  tuning only, never held-out (EXPERIMENTS.md, E1).
 #
 # Local configs need scripts/llama-flint.sh running (and Docker Model Runner for qwen3-0.6b).
 # Keys come from .env by name, only those listed below; values never appear on a command line.
@@ -17,7 +21,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
-CONFIG="${1:?config: smoke-stock | smoke-routed | A | B | best}"
+CONFIG="${1:?config: smoke-stock | smoke-routed | A | B | best | B-local | best-local}"
 TASKS="${2:?task directory or dataset}"
 JOB="${3:-$CONFIG-$(date -u +%Y%m%dT%H%M%SZ)}"
 shift $(( $# < 3 ? $# : 3 ))
@@ -55,6 +59,11 @@ B)
 	exec harbor run "${src[@]}" "${ours[@]}" -m openrouter/recursive/flint-v1.1:free "${common[@]}" "$@" ;;
 best)
 	exec harbor run "${src[@]}" "${ours[@]}" -m router/auto "${common[@]}" "$@" ;;
+B-local|best-local)
+	export COPPERLINE_POLICY=eval/tuning-local/policy.yaml COPPERLINE_PRICES=eval/tuning-local/prices.json \
+		COPPERLINE_MODELS=eval/tuning-local/models.json
+	if [ "$CONFIG" = B-local ]; then model=llama/flint-v1.1; else model=router/auto; fi
+	exec harbor run "${src[@]}" "${ours[@]}" -m "$model" "${common[@]}" "$@" ;;
 *)
 	echo "unknown config $CONFIG" >&2; exit 2 ;;
 esac
