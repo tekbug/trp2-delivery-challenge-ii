@@ -115,13 +115,13 @@ The findings that bear on us:
 - Any reading of the paper as evidence about coding agents. The authors expect their failures to be
   worse with long contexts and noisy tool output, but that is their guess, not something they measured.
 
-## Status: what is built (Fri 11 Dec, night; policy v0.4.0)
+## Status: what is built (Fri 11 Dec, night; policy v0.5.0)
 
 | Point | Done | Where | Still to do |
 |---|---|---|---|
 | K1, K2 | yes | `policy.yaml` holds and floors; POLICY.md "The idea" | DESIGN.md |
 | K3 | no | | FAILURES.md taxonomy: global (wrong target) vs local (contradicts the plan after a switch) |
-| K4, D3 | partly | POLICY.md "What a switch loses" names stale history as a cost of keeping history | Sub-task build: the child starts from its spec, bounded by the parent's tier and floors |
+| K4, D3 | yes | Level 2 (`SUBTASK-EARLY-STOP`, `router/src/subtask.ts`): the child starts fresh from a written spec, never the parent's history; its model is chosen by the policy before the task text is read | Measure on Saturday's pool whether a fresh start helps after real work |
 | K5 | partly | policy header says the numbers are guesses | KNOWN_GAPS.md, until tuning settles each number |
 | K6 | yes | Wilson intervals and N per group in `make_results.py`; Opus judge in the audit | |
 | D1 | yes | `UP-EFFORT` / `DOWN-EFFORT`; `make_results.py` "Thinking at the moment of trouble" | DESIGN.md |

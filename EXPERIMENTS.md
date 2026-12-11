@@ -21,7 +21,7 @@ free models get only the free tier's small daily allowance, and the balance must
 B and Best are tuned tonight on local stand-ins, and Sonnet stays the strongest model.
 
 | Tier | Tonight (local) | Saturday (planned pool) |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m`: Qwen3 0.6B in Docker Model Runner, 32K context | `openrouter/recursive/flint-v1.1:free` |
 | 1 | `llama/flint-v1.1`: Flint 1.1, 2-bit GGUF, on the host's llama.cpp, 32K context | `openrouter/meta/muse-ember-1.1:free` |
 | 2 | `anthropic/claude-sonnet-5-5` | `anthropic/claude-sonnet-5-5` |
@@ -34,6 +34,7 @@ B and Best are tuned tonight on local stand-ins, and Sonnet stays the strongest 
   `tune-B-local-<task>`.
 
 **What it can show:**
+
 - the router end to end, with real Sonnet calls;
 - which rules fire, and at what point in a task;
 - how switches are priced: local models in seconds, Sonnet in dollars;
@@ -41,12 +42,14 @@ B and Best are tuned tonight on local stand-ins, and Sonnet stays the strongest 
 - whether reading on a cheap model hands over usefully to Sonnet.
 
 **What it cannot show:**
+
 - **Quality of the OpenRouter models.** Local Flint is a 2-bit quantisation with 32K of context. Qwen3
   0.6B is far weaker than Muse Ember.
 - **OpenRouter's behaviour:** latency, rate limits, 429s, whether it reports cached tokens, and how many
   free requests a task uses.
 
 **Not used for:**
+
 - held-out runs;
 - any held-out claim.
 
@@ -68,6 +71,7 @@ through faker to make room for the E3 check, and is rerun after Best.
 
 Config A ran on the five `HELDOUT.md` tasks as soon as the list arrived, because A needs only the
 Anthropic key.
+
 - **Settings:** the same as the tuning runs (thinking `medium`, `max_turns=100`); job names are
   `heldout-A-<task>`.
 - **Policy:** the router loads policy v0.3.0 but only observes. A is pinned to Sonnet, so no rule changes
@@ -84,7 +88,7 @@ more ways the router held Best back for no good reason. Each is now fixed, and e
 test in `router/test/anti_patterns.test.ts`, which drives `index.ts` through a fake of Pi.
 
 | Anti-pattern | Fix |
-|---|---|
+| --- | --- |
 | A cheap model answering in prose ends the task | `UP-EARLY-STOP`: one short handover message and one more turn, on Sonnet |
 | A hold blocks a move up. `HOLD-NO-PAYBACK` kept the cheap model whenever the engine advised a dearer one, because a dearer model never "pays back" | Every hold is one-way: it can block a move down, never a move up |
 | A failed cheap call is retried on the same model | `RETRY-UP-TIER` |
@@ -93,10 +97,12 @@ test in `router/test/anti_patterns.test.ts`, which drives `index.ts` through a f
 | Failed reads and edits do not count as failures | `UP-FAILED-COMMANDS` counts every failed tool call |
 
 **Pipeline check (faker-2309, local pool):** it works under Harbor's print mode.
+
 - Qwen stopped after call 0, the router logged `early_stop`, and Sonnet made the six calls after it.
 - The task passed: $0.027, 7 calls.
 
 **Bias found and removed:**
+
 - **What happened:** the first handover message ended with "(no test had passed after a change)". In
   this run, Sonnet ran `pytest` for the first time in four runs (A never had, on any tuning task).
   Configuration A never gets such a hint.
@@ -105,7 +111,57 @@ test in `router/test/anti_patterns.test.ts`, which drives `index.ts` through a f
   tuning result. All three Best tuning tasks were rerun with the final wording, and those reruns count,
   whatever they show.
 
-**Disclosed:** `UP-EARLY-STOP`'s message is the only text the router ever adds to a session, so Best's
-conversation can differ from A's by one line. POLICY.md and KNOWN_GAPS.md say so.
+**Results (router v0.4.0, final wording; one run per task):**
 
-**Results:** pending.
+| Task | A (Sonnet pinned) | Best v0.4.0 |
+|---|---|---|
+| faker-2309 | fail, $0.025, 5 calls | fail, $0.017, 5 calls (Qwen 1, Sonnet 4) |
+| nicegui-5858 | fail, $0.053, 5 calls | fail, $0.044, 5 calls (Qwen 1, Sonnet 4) |
+| xarray-10035 | pass, $0.045, 5 calls | pass, $0.041, 8 calls (Qwen 1, Sonnet 7) |
+
+- **In every run, Qwen answered the first call in prose,** and the handover came straight after it.
+  Best was therefore Qwen's one call (free) followed by Sonnet doing the whole task. Qwen 0.6B adds
+  nothing on this pool.
+- **The pass/fail pattern matches A's.** With one run per task, the cost differences are within run-to-run
+  noise: the `msg1` check run on faker passed at $0.027 with the same router and a different handover line.
+  These rows support no claim.
+- **Kept as** `tune-best-local-v040-<task>`.
+
+v0.4.0 was replaced by v0.5.0 (E4) before any held-out run.
+
+## E4. Router v0.5.0: the handover becomes a sub-task (Fri 11 Dec, late night)
+
+**Why:**
+- **v0.4.0 broke a rule in the brief.** Its handover added a message to the session, which is context
+  assembled outside a sub-task. The brief says the plugin assembles context "only where it must (a
+  sub-task's spec)", and the context-integrity rubric gives 1 of 5 when the plugin "rewrites the
+  request outside sub-tasks".
+- **Level 2 had not been built.** It was still missing (requirement 4).
+
+**What changed:**
+- **New rule.** `SUBTASK-EARLY-STOP` (policy section `subtasks`) replaces `UP-EARLY-STOP`.
+- **Same trigger:** a model below the strongest ends its turn before the work is verified. The router now
+  starts a fresh Pi process on the strongest model and waits for it. The parent session gets nothing
+  added, and ends.
+- **The child:**
+  - **Prompt:** a written spec, given on stdin. If nothing has been done yet, the spec is the task word for
+    word, so the child gets exactly A's prompt. Otherwise the router adds facts from tool events: files
+    read, files changed, and the last commands with whether each failed. It never adds advice.
+  - **Settings:** the session's effort, and whatever is left of the task's turn limit.
+  - **Records:** it loads the router pinned, so its calls get records like any pinned session.
+  - **Logged:** `subtask_start` holds the full spec and a cold-start price, written before the child
+    runs. `subtask` holds the child's summed usage.
+- **Counting:** Harbor reads only the parent's session, so a child's tokens appear in the router's
+  totals and not in Harbor's. `make_results.py` shows the gap in its own column.
+- **Tests:** 54 pass, in `router/test/anti_patterns.test.ts` against a stand-in for Pi's JSON mode.
+  - **Hard rules:** the child's model is chosen before the task text is read, and the same task worded
+    differently gets the same child model.
+  - **Limits:** the child stops at its turn limit.
+
+**What the E3 runs predict:** on this local pool, Best = one free Qwen call, then Sonnet with A's
+prompt, which is close to A plus a few seconds. Whether Best saves anything depends on Saturday's
+models doing real work before they stop.
+
+**Results (router v0.5.0, local pool):** pending. The `subtask_start` record in each run shows which
+spec wording it used: the faker run may have started before commit `86be59b`, which made an
+empty-work spec the bare task.
