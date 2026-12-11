@@ -65,7 +65,33 @@ call, answered in prose without calling a tool. Pi took that as the end of the t
 it. These runs are kept as `tune-best-local-v040pre-<task>`; they led to E3. B was stopped part-way
 through faker to make room for the E3 check, and is rerun after Best.
 
-**Results (router v0.4.0):** pending.
+**Best's later results:** see E3 (router v0.4.0) and E4 (v0.5.0).
+
+**B results (local Flint, pinned; one run per task; jobs `tune-B-local-<task>`):**
+
+| Task | A | B-local | What B did |
+|---|---|---|---|
+| faker-2309 | fail, $0.025 | reward 1.0, $0, 98 calls, hit the 50-minute timeout | at 173 s, downloaded the upstream fix (PR 2309's patch, from api.github.com), then made its first edit at 270 s |
+| nicegui-5858 | fail, $0.053 | fail, $0, 24 calls, 6 minutes | ended on a reply cut off at the output limit (stop `length`), having made no edit |
+| xarray-10035 | pass, $0.045 | reward 1.0, $0, 84 calls, hit the 50-minute timeout | at 103 s, downloaded the upstream fix (`github.com/pydata/xarray/pull/10035.diff`) and applied it |
+
+- **Neither of B's passes counts.** In both, Flint found the task's upstream pull request on GitHub and
+  copied its fix. On faker it also fetched upstream test files and newer faker releases from PyPI. On
+  both tasks it carried on after its tests passed, checking its work against upstream, until the
+  timeout.
+- **Only Flint went online.** All 26 Pi sessions in `eval/jobs` were scanned for URLs, `pip download`,
+  `git clone` and the like. Every Sonnet session made no such request: the five held-out A runs, the
+  three tuning A runs, every Best run and every sub-task. The 9 Dec smoke run of stock Pi on local Flint
+  cloned faker's repository, so this comes from the model, not from the router.
+- **What this means for Saturday:** OpenRouter's Flint is the same model, so held-out B, and Best
+  whenever it routes to Flint, will likely do the same. The task containers have open internet access,
+  because Pi needs to reach the model APIs. A rule is needed before those runs.
+- **Limits of the local pool:** with a 32K context, Flint compacted about every three minutes (17 times
+  on faker, 16 on xarray), and local generation is slow. Run times and call counts here say nothing
+  about OpenRouter's Flint.
+- **For the router:** on nicegui, pinned B simply stopped on `length`. Best counts a `length` stop below
+  the strongest tier as an early stop (`SUBTASK-EARLY-STOP`). If Best had routed that call to Flint, the
+  task would have gone to Sonnet as a sub-task.
 
 ## E2. Held-out config A (Fri 11 Dec, night)
 
