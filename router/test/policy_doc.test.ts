@@ -23,14 +23,17 @@ const yamlRules: Record<string, any>[] = [
 	...raw.no_switch,
 	...(raw.effort?.rules ?? []),
 ];
+// Level 2 rules act when a session is about to end, not in applyPolicy(); anti_patterns.test.ts fires them.
+const subtaskRules: Record<string, any>[] = raw.subtasks ?? [];
+const documented = [...yamlRules, ...subtaskRules];
 const CODE_ONLY = ["RETRY-UP-TIER", "RETRY-SAME-MODEL", "ROUTING-OFF", "DIRECT-CURRENT", "SKIP-CONTEXT-FIT", "FLOOR-UNMET"];
 const row = (id: string) => doc.split("\n").find((l) => l.startsWith(`| \`${id}\``));
 
 test("every rule in policy.yaml has a row in POLICY.md, with the same numbers", () => {
-	for (const r of yamlRules) {
+	for (const r of documented) {
 		const line = row(r.id);
 		assert.ok(line, `${r.id} has no row in POLICY.md`);
-		const numbers = [...Object.values(r.when ?? {}), r.min_turns_between_switches, r.max_switches_per_task].filter((v) => typeof v === "number");
+		const numbers = [...Object.values(r.when ?? {}), r.min_turns_between_switches, r.max_switches_per_task, r.max_per_task].filter((v) => typeof v === "number");
 		for (const n of numbers) assert.match(line, new RegExp(`\\b${n}\\b`), `${r.id}: ${n} is in policy.yaml but not in its POLICY.md row`);
 		for (const g of r.paths ?? []) assert.ok(line.includes(g), `${r.id}: path ${g} missing from POLICY.md`);
 	}
@@ -44,7 +47,7 @@ test("the rules the code names on its own are explained in POLICY.md, and exist 
 });
 
 test("POLICY.md names no rule that nothing defines", () => {
-	const defined = new Set([...yamlRules.map((r) => r.id), ...CODE_ONLY]);
+	const defined = new Set([...documented.map((r) => r.id), ...CODE_ONLY]);
 	for (const m of doc.matchAll(/^\| `([A-Z]+(?:-[A-Z]+)+)`/gm)) assert.ok(defined.has(m[1]), `${m[1]} is in POLICY.md but defined nowhere`);
 });
 
@@ -88,7 +91,6 @@ const scenarios: Record<string, () => string[]> = {
 	"FLOOR-AUTH": () => fires(advise(0), f({ pathsTouched: ["auth/session.py"] }), ids[0]),
 	"FLOOR-WORK-PHASE": () => fires(advise(0), f({ phase: "working", exploring: false }), ids[0]),
 	"UP-EXPLORED-ENOUGH": () => fires(advise(0), f({ exploringTurns: 8 }), ids[0]),
-	"UP-EARLY-STOP": () => fires(advise(0), f({ earlyStops: 1 }), ids[0]),
 	"UP-FAILING-TESTS": () => fires(advise(0), f({ failingTestRunsInARow: 2 }), ids[0]),
 	"UP-FAILED-COMMANDS": () => fires(advise(0), f({ failedCommandsInARow: 3 }), ids[0]),
 	"UP-NO-PROGRESS": () => fires(advise(0), f({ turnsWithoutProgress: 5 }), ids[0]),
@@ -109,4 +111,9 @@ test("every rule in policy.yaml fires in a scenario", () => {
 		const fired = run();
 		assert.ok(fired.includes(r.id), `${r.id} did not fire; fired: ${fired.join(", ") || "nothing"}`);
 	}
+});
+
+test("every sub-task rule is fired by a test in anti_patterns.test.ts", () => {
+	const tests = readFileSync(here("anti_patterns.test.ts"), "utf8");
+	for (const r of subtaskRules) assert.ok(tests.includes(`test("${r.id}`), `no test fires ${r.id}`);
 });

@@ -34,11 +34,18 @@ def router_summary(trial: Path) -> dict | None:
     fired: Counter = Counter()
     switches = 0
     compactions = 0
+    subtasks = []
     for f in files:
         for line in f.open():
             r = json.loads(line)
             if r.get("kind") == "compaction":
                 compactions += 1
+            if r.get("kind") == "subtask":
+                fired[r["rule"]] += 1
+                res = r.get("result") or {}
+                subtasks.append({"rule": r["rule"], "from": (r.get("trigger") or {}).get("model"), "to": (r.get("child") or {}).get("model"),
+                                 "ended": res.get("ended"), "turns": res.get("turns"), "usd": (res.get("usage") or {}).get("usd"),
+                                 "estimate_usd_first_call": ((r.get("estimate") or {}).get("first_call") or {}).get("usd")})
             # decision/observe records carry `actual`; compaction records carry `usage` (the summary call)
             a = r.get("actual") or (r.get("usage") if r.get("kind") == "compaction" else None)
             if not a:
@@ -58,6 +65,7 @@ def router_summary(trial: Path) -> dict | None:
         "calls": sum(m["calls"] for m in per_model.values()),
         "per_model": dict(per_model),
         "switches": switches,
+        "subtasks": subtasks,
         "compactions": compactions,
         "prompt_tokens": prompt,
         "cached_tokens": cached,
@@ -111,6 +119,8 @@ def main() -> None:
                 print(f"    {model}: {m['calls']} calls, cached {m['cacheRead']} / uncached {m['input'] + m['cacheWrite']}, output {m['output']}, usd {m['usd']:.6f}")
             if r["rules_fired"]:
                 print(f"    rules fired: {r['rules_fired']}")
+            for st in r.get("subtasks", []):
+                print(f"    sub-task {st['rule']}: {st['from']} -> {st['to']}, {st['ended']} after {st['turns']} turns, usd {st['usd']} (first call estimated {st['estimate_usd_first_call']})")
 
 
 if __name__ == "__main__":

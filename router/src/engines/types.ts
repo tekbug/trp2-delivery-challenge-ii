@@ -28,7 +28,6 @@ export interface Features {
 	turnsSinceSwitch: number;
 	pathsTouched: string[];
 	/** Times a model below the strongest ended the run before the work was verified (UP-EARLY-STOP). */
-	earlyStops?: number;
 }
 
 export interface Advice {

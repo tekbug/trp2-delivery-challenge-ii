@@ -57,8 +57,9 @@ test("the router listens to no event that carries the task text or a user messag
 	const events = [...src.matchAll(/pi\.on\("([a-z_]+)"/g)].map((m) => m[1]).sort();
 	// Each of these carries usage, tool inputs and results, or lifecycle data; none carries the prompt.
 	// A new handler fails this test until someone checks what it reads.
-	// agent_before_settle (UP-EARLY-STOP) reads the last message's stop reason and tool-call count,
-	// recorded in message_end; it passes the proposed entries through and never reads their text.
+	// agent_before_settle (SUBTASK-EARLY-STOP) decides from the last message's stop reason and tool-call
+	// count, recorded in message_end, and the phase. Only after deciding does it copy the task text into
+	// the sub-task's spec (subtask.ts, taskText; checked below).
 	assert.deepEqual(events, [
 		"agent_before_settle",
 		"before_provider_request",
@@ -73,6 +74,13 @@ test("the router listens to no event that carries the task text or a user messag
 		"turn_end",
 	]);
 	assert.ok(!/event\.prompt|\.prompt\b|role === "user"/.test(src), "index.ts reads user text");
+	// The one reader of user text is taskText(), which builds a sub-task's spec. In index.ts it is called
+	// after the last return that can stop the sub-task and after the child's model is chosen.
+	const sub = readFileSync(here("../src/subtask.ts"), "utf8");
+	assert.equal([...sub.matchAll(/role === "user"/g)].length, 1, "subtask.ts reads user text in one place");
+	const handler = src.slice(src.indexOf('pi.on("agent_before_settle"'));
+	const read = handler.indexOf("taskText(");
+	assert.ok(read > handler.indexOf("const target ="), "the child's model is chosen before the task text is read");
 });
 
 test("tool output that talks to the router changes nothing: the payments floor holds", () => {

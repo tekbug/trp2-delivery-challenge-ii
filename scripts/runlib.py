@@ -80,17 +80,26 @@ class Run:
         """One entry per completed LLM call: decision/observe records with `actual`, and compaction
         summary calls (their usage sits in `usage`)."""
         out = []
+        # A sub-task's child is a Pi session of its own; its session_start names the parent.
+        child = {r.get("session") for r in self.records if r.get("kind") == "session_start" and r.get("subtask_of")}
         for r in self.records:
+            sub = r.get("session") in child
             if r.get("kind") in ("decision", "observe") and r.get("actual"):
-                out.append({**r["actual"], "kind": r["kind"], "call": r.get("call"), "record": r})
+                out.append({**r["actual"], "kind": r["kind"], "call": r.get("call"), "record": r, "subtask": sub})
             elif r.get("kind") == "compaction" and r.get("usage"):
-                out.append({**r["usage"], "kind": "compaction", "call": r.get("call"), "record": r})
+                out.append({**r["usage"], "kind": "compaction", "call": r.get("call"), "record": r, "subtask": sub})
         return out
 
     def totals(self) -> dict:
-        t = {"calls": 0, "input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0, "usd": 0.0, "per_model": {}}
+        t = {"calls": 0, "input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0, "usd": 0.0, "per_model": {},
+             "subtask_calls": 0, "subtask_prompt": 0, "subtask_output": 0, "subtask_usd": 0.0}
         for c in self.calls():
             t["calls"] += 1
+            if c["subtask"]:
+                t["subtask_calls"] += 1
+                t["subtask_prompt"] += (c.get("input") or 0) + (c.get("cacheRead") or 0) + (c.get("cacheWrite") or 0)
+                t["subtask_output"] += c.get("output") or 0
+                t["subtask_usd"] += c.get("usd") or 0.0
             pm = t["per_model"].setdefault(c.get("model") or "?", {"calls": 0, "usd": 0.0, "input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0})
             pm["calls"] += 1
             for k in ("input", "cacheRead", "cacheWrite", "output"):

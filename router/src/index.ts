@@ -8,6 +8,7 @@
 // The extension also observes calls made with any pinned model (configurations A and B), so the
 // same records exist for every configuration.
 
+import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,7 @@ import type { Engine, EngineContext, Features } from "./engines/types.ts";
 import { explain } from "./explain.ts";
 import { applyPolicy, loadPolicy } from "./policy.ts";
 import { emptyTotals, newState, onAssistantMessage, onToolCall, onToolResult, onTurnEnd, phaseOf, resetLedger, switchLosses, type SessionState } from "./state.ts";
+import { buildSpec, runChild, taskText } from "./subtask.ts";
 import { TraceWriter } from "./trace.ts";
 
 const ENGINES: Record<string, () => Engine> = { rules: () => rulesEngine, jev: createJevEngine };
@@ -39,8 +41,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	const horizonCalls = Number(process.env.ROUTER_HORIZON_CALLS ?? 10);
 	/** Tokenizers differ between providers (Flint and Qwen count about 1.2-1.5x Claude's tokens), so leave room. */
 	const FIT_SLACK = 1.25;
-	/** At most this many early-stop handovers per task, so a handover can never loop. */
-	const MAX_EARLY_STOPS = 2;
+	/** A sub-task's turn limit: what is left of the task's (Harbor's max_turns), else this. */
+	const maxTurns = Number(process.env.ROUTER_MAX_TURNS ?? 100);
+	const subtaskTimeoutMs = Number(process.env.ROUTER_SUBTASK_TIMEOUT_S ?? 1800) * 1000;
+	/** Set in a sub-task's own Pi process: the parent session's id. */
+	const subtaskOf = process.env.ROUTER_SUBTASK_OF ?? null;
 
 	const policy = loadPolicy(policyPath);
 	const prices = loadPrices(pricesPath);
@@ -50,6 +55,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	let pending: Rec | null = null;
 	let requestSentAt: number | null = null;
 	let firstTokenAt: number | null = null;
+	/** Prompt tokens of the session's first call: Pi's system prompt and tools, plus the task. */
+	let firstPrompt = 0;
 	const recent: Rec[] = [];
 
 	const split = (id: string) => [id.slice(0, id.indexOf("/")), id.slice(id.indexOf("/") + 1)] as const;
@@ -79,7 +86,6 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			switches: s.switches,
 			turnsSinceSwitch: s.turnsSinceSwitch,
 			pathsTouched: [...s.pathsTouched],
-			earlyStops: s.earlyStops,
 		};
 	}
 
@@ -226,7 +232,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => {
 		s = newState(ctx.sessionManager.getSessionId());
 		trace = new TraceWriter(traceDir, s.sessionId);
-		trace.write({ kind: "session_start", session: s.sessionId, policy: policy.version, engine: engine.name, model: ctx.model ? keyOf(ctx.model) : null, pid: process.pid });
+		firstPrompt = 0;
+		trace.write({ kind: "session_start", session: s.sessionId, policy: policy.version, engine: engine.name, model: ctx.model ? keyOf(ctx.model) : null, pid: process.pid, subtask_of: subtaskOf });
 	});
 
 	pi.on("before_provider_request", () => {
@@ -282,6 +289,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		recent.push(rec);
 		if (recent.length > 20) recent.shift();
 
+		if (firstPrompt === 0) firstPrompt = prompt;
 		if (s.prefixTokens > 0) s.lastDeltaTokens = Math.max(0, prompt - s.prefixTokens);
 		s.prefixTokens = prompt;
 		s.lastOutputTokens = u.output ?? s.lastOutputTokens;
@@ -311,30 +319,94 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	});
 	pi.on("turn_end", () => onTurnEnd(s));
 
-	// UP-EARLY-STOP. A model below the strongest ended the run (no tool call; finished or cut off at its
-	// output limit) before the work was verified. Without this, a cheap model that answers in prose on
-	// its first call ends the whole task before the strongest model ever sees it. The router adds one
-	// short message saying what happened and asks Pi for one more turn; the policy rule then routes it
-	// to the strongest model. Only for routed sessions, only if the policy has the rule, at most
-	// MAX_EARLY_STOPS times. Reads the stop reason and tool-call count, never the message text.
-	const earlyStopRule = policy.step_up.some((r) => r.id === "UP-EARLY-STOP");
-	pi.on("agent_before_settle", (event, ctx) => {
+	// Level 2: sub-tasks (policy `subtasks`; one trigger so far, SUBTASK-EARLY-STOP). A model below the
+	// rule's tier ended its turn (no tool call; finished or cut off at its output limit) before the
+	// work was verified. Without this, a cheap model that answers in prose on its first call ends the
+	// whole task before the strongest model ever sees it. The router does not add anything to this
+	// session: it hands the task to a fresh Pi process on the stronger model, with a written spec (the
+	// task, verbatim, and what has been done in the workspace), waits for it, records its usage, and
+	// lets this session end. Pi awaits this handler, so the child's work is done before Pi exits.
+	// Routed sessions only. The decision reads stop reasons, tool-call counts and the phase, never text.
+	const subtaskRule = policy.subtasks.find((r) => r.trigger === "early_stop");
+	pi.on("agent_before_settle", async (_event, ctx) => {
 		const last = s.lastAssistant;
-		if (!earlyStopRule || s.routingOff || ctx.model?.provider !== "router" || !last) return;
+		if (!subtaskRule || s.routingOff || ctx.model?.provider !== "router" || !last) return;
 		if (last.toolCalls > 0 || (last.stop !== "stop" && last.stop !== "length")) return;
 		const phase = phaseOf(s);
-		if (phase === "verified" || s.earlyStops >= MAX_EARLY_STOPS) return;
-		const top = withCredentials(ctx)[0];
+		if (subtaskRule.unless_phase?.includes(phase) || s.subtasks >= subtaskRule.max_per_task) return;
+		const ranked = withCredentials(ctx);
+		const target = subtaskRule.to_tier === "strongest" ? ranked[0] : (ranked.find((m) => m.tier === subtaskRule.to_tier) ?? ranked[0]);
 		const tier = tierOf(last.model);
-		if (!top || tier === null || tier >= top.tier) return;
-		s.earlyStops += 1;
-		// Facts only: who stopped and who continues. No advice about the task (an earlier wording that
-		// mentioned tests was followed by Sonnet's first test run in four runs; configuration A never gets
-		// such a hint, so it would bias the comparison: EXPERIMENTS.md, E3).
-		const content = `[copperline-router] ${last.model} ended its turn. ${top.id} continues the task from here.`;
-		trace.write({ kind: "early_stop", session: s.sessionId, call: s.callIndex, rule: "UP-EARLY-STOP", model: last.model, stop: last.stop, phase, handover_to: top.id, message: content });
-		const e = event as Rec;
-		return { entries: [...(e.entries ?? []), { type: "custom_message", customType: "copperline-router", content, display: true }], continue: true } as any;
+		if (!target || tier === null || tier >= target.tier) return;
+		const task = taskText(() => ctx.sessionManager.getBranch() as unknown[]);
+		if (!task) return;
+		s.subtasks += 1;
+
+		const spec = buildSpec({
+			task,
+			filesRead: [...s.work.read],
+			filesChanged: [...s.work.changed],
+			commands: s.work.commands,
+			commandsRun: s.work.run,
+			commandsFailed: s.work.failed,
+		});
+		const effort = subtaskRule.effort === "session" ? String((ctx as Rec).thinkingLevel ?? "medium") : subtaskRule.effort;
+		const turns = Math.max(1, maxTurns - s.turnIndex);
+		// Priced first, like a switch: the child starts cold, so its first prompt (Pi's system prompt and
+		// tools, plus the spec) is written to the cache in full. The parent's first prompt held the same
+		// system prompt and tools plus the task; the spec adds the work list. Tokenizers differ, so this
+		// is an estimate; the child's records hold the actual counts.
+		const firstPromptEst = firstPrompt + Math.max(0, Math.ceil((spec.length - task.length) / 4));
+		const estimate = estimateCall(target.id, false, 0, firstPromptEst, s.lastOutputTokens || 500, prices);
+		const [provider, modelId] = split(target.id);
+		const base: Rec = {
+			session: s.sessionId,
+			call: s.callIndex,
+			rule: subtaskRule.id,
+			trigger: { model: last.model, stop: last.stop, phase },
+			child: { model: target.id, effort, max_turns: turns, timeout_s: subtaskTimeoutMs / 1000 },
+			context: "fresh: the written spec only, none of this session's history",
+			estimate: { first_call: estimate },
+		};
+		trace.write({ kind: "subtask_start", ...base, spec, spec_chars: spec.length });
+		const sessionDir = join(traceDir, "subtask-sessions");
+		mkdirSync(sessionDir, { recursive: true });
+		const res = await runChild({
+			args: [
+				"--print",
+				"--mode",
+				"json",
+				"--session-dir",
+				sessionDir,
+				"--extension",
+				here("./index.ts"),
+				"--provider",
+				provider,
+				"--model",
+				modelId,
+				"--thinking",
+				effort,
+			],
+			input: spec,
+			cwd: (ctx as Rec).cwd ?? process.cwd(),
+			env: { ...process.env, ROUTER_SUBTASK_OF: s.sessionId, ROUTER_MAX_TURNS: String(turns) },
+			maxTurns: turns,
+			timeoutMs: subtaskTimeoutMs,
+		});
+		for (const [id, u] of Object.entries(res.perModel)) {
+			const t = s.perModel.get(id) ?? emptyTotals();
+			for (const tot of [t, s.totals]) {
+				tot.usd += u.usd;
+				tot.input += u.input;
+				tot.cacheRead += u.cacheRead;
+				tot.cacheWrite += u.cacheWrite;
+				tot.output += u.output;
+				tot.calls += u.calls;
+			}
+			s.perModel.set(id, t);
+		}
+		trace.write({ kind: "subtask", ...base, result: res });
+		return undefined; // this session ends here, unchanged
 	});
 
 	pi.on("session_compact", (event, ctx) => {
@@ -409,7 +481,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		const lines = [
 			`Copperline router receipt  (policy ${policy.version}, engine ${engine.name}, session ${s.sessionId})`,
 			...[...s.perModel].map(([id, t]) => `  ${id}: ${t.calls} calls, $${t.usd.toFixed(4)}, ${t.cacheRead} cached / ${t.input + t.cacheWrite} uncached input, ${t.output} output`),
-			`  total: ${T.calls} calls, $${T.usd.toFixed(4)}, ${s.switches} switches`,
+			`  total: ${T.calls} calls, $${T.usd.toFixed(4)}, ${s.switches} switches${s.subtasks ? `, ${s.subtasks} sub-task (its calls are in the lines above)` : ""}`,
 			`  cache hit rate: ${promptTokens ? ((100 * T.cacheRead) / promptTokens).toFixed(1) : "n/a"}% of prompt tokens read from cache`,
 			`  ESTIMATE, staying on ${strongest} (configuration A's model): ${pinnedA === null ? "n/a" : `$${pinnedA.toFixed(4)}`} (same tokens re-priced; a pinned run would differ)`,
 		];

@@ -56,8 +56,10 @@ export interface SessionState {
 	progressThisTurn: boolean;
 	failureThisTurn: boolean;
 	routingOff: boolean;
-	/** Handovers made because a cheaper model ended the run before the work was verified. */
-	earlyStops: number;
+	/** Sub-tasks started (level 2). */
+	subtasks: number;
+	/** What a sub-task's spec reports: files read and changed, and the commands run (the last 5). */
+	work: { read: Set<string>; changed: Set<string>; commands: { command: string; failed: boolean }[]; run: number; failed: number };
 	/** How the last assistant message ended: who wrote it, its stop reason, and how many tool calls it made. */
 	lastAssistant: { model: string; stop: string; toolCalls: number } | null;
 	perModel: Map<string, Totals>;
@@ -93,7 +95,8 @@ export function newState(sessionId: string): SessionState {
 		progressThisTurn: false,
 		failureThisTurn: false,
 		routingOff: false,
-		earlyStops: 0,
+		subtasks: 0,
+		work: { read: new Set(), changed: new Set(), commands: [], run: 0, failed: 0 },
 		lastAssistant: null,
 		perModel: new Map(),
 		totals: emptyTotals(),
@@ -161,12 +164,18 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 	};
 	if (toolName === "bash") {
 		const command = String(input.command ?? "");
-		const failed = isError || /exit code[: ]+[1-9]/i.test(text);
+		// Pi sets isError on a non-zero exit and ends the output with "Command exited with code N".
+		const failed = isError || /exit(?:ed)? (?:with )?code[: ]+[1-9]/i.test(text);
 		s.failedCommandsInARow = failed ? s.failedCommandsInARow + 1 : 0;
 		// Edits made through bash count like the edit tool's: they start the work, they are progress
 		// when the command succeeded, and their paths reach the floors whether or not it did.
 		const writes = shellWrites(command);
 		for (const p of writes.paths) s.pathsTouched.add(p);
+		s.work.run += 1;
+		if (failed) s.work.failed += 1;
+		s.work.commands.push({ command: command.replace(/\s+/g, " ").trim().slice(0, 200), failed });
+		if (s.work.commands.length > 5) s.work.commands.shift();
+		if (writes.edits && !failed) for (const p of writes.paths) s.work.changed.add(p);
 		if (writes.edits) {
 			startWork();
 			if (!failed) {
@@ -191,6 +200,9 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 	// Any other tool: a failed call (a read of a missing file, an edit whose old text is not there, a
 	// malformed call) counts toward UP-FAILED-COMMANDS like a failed command; a good one ends the run.
 	s.failedCommandsInARow = isError ? s.failedCommandsInARow + 1 : 0;
+	const workPath = String(input.path ?? input.file_path ?? "").replace(/^\.\//, "");
+	if (toolName === "read" && !isError && workPath) s.work.read.add(workPath);
+	if ((toolName === "edit" || toolName === "write") && !isError && workPath) s.work.changed.add(workPath);
 	if ((toolName === "edit" || toolName === "write") && !isError) {
 		startWork();
 		s.progressThisTurn = true;

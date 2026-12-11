@@ -135,13 +135,14 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     # handovers, and the strongest model's calls right after a switch up (it starts from another model's
     # history, without that model's reasoning).
     L += ["", f"### Best's calls, split by where they can lose to A ({split})", "",
-          "| Task | Best | Cheaper-model calls | Audited: strongest better (major / minor) of judged | Switches up | Early-stop handovers | Strongest-model calls right after a switch up |",
+          "| Task | Best | Cheaper-model calls | Audited: strongest better (major / minor) of judged | Switches up | Strongest-model calls right after a switch up | Sub-tasks (level 2): child calls, cost |",
           "|---|---|---|---|---|---|---|"]
     for t in tasks:
         b = by.get((t, "best"))
         if not b:
             continue
-        calls = [c for c in b.calls() if c["kind"] != "compaction"]
+        # level 1 only here: a sub-task's child calls are in the last column
+        calls = [c for c in b.calls() if c["kind"] != "compaction" and not c["subtask"]]
         cheap = sum(1 for c in calls if c.get("model") != STRONGEST)
         ups, after_up, prev_tier = 0, 0, None
         for c in calls:
@@ -150,7 +151,9 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
                 ups += 1
                 after_up += c.get("model") == STRONGEST
             prev_tier = tier if tier is not None else prev_tier
-        early = sum(1 for r in b.records if r.get("kind") == "early_stop")
+        n_sub = sum(1 for r in b.records if r.get("kind") == "subtask")
+        bt = b.totals()
+        sub_cell = f"{n_sub}: {bt['subtask_calls']} calls, {money(bt['subtask_usd'])}" if n_sub else "0"
         jpath = b.dir / "audit" / "judgments.jsonl"
         if jpath.exists():
             js = [json.loads(l) for l in jpath.read_text().splitlines() if l.strip()]
@@ -161,7 +164,7 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
         else:
             audit = "not audited"
         mark = "pass" if b.passed else "fail"
-        L.append(f"| {t} | {mark} | {cheap} of {len(calls)} | {audit} | {ups} | {early} | {after_up} |")
+        L.append(f"| {t} | {mark} | {cheap} of {len(calls)} | {audit} | {ups} | {after_up} | {sub_cell} |")
 
     # D1: does the strongest model think harder only at the moment of trouble? Output tokens per call on
     # the strongest model when UP-EFFORT fired, against its other calls, with A's calls for reference.
@@ -172,6 +175,8 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     fired = lambda c: "UP-EFFORT" in ((c["record"].get("policy") or {}).get("fired") or [])
     burst, rest, a_out = out_tokens(bests, fired), out_tokens(bests, lambda c: not fired(c)), out_tokens(As, lambda c: True)
     mean = lambda xs: f"{sum(xs) / len(xs):,.0f} (n={len(xs)})" if xs else "n/a (n=0)"
+    L += ["", "A sub-task's child starts fresh from a written spec, so it is the router's other handover: its "
+          "calls are counted in every total above, and listed in the last column."]
     L += ["", f"### Thinking at the moment of trouble ({split})", "",
           f"Output tokens per call on {STRONGEST}: Best when `UP-EFFORT` fired {mean(burst)}; Best otherwise {mean(rest)}; "
           f"configuration A {mean(a_out)}. The rules raise effort only when a step-up rule fires on the strongest model "
@@ -182,15 +187,17 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     if infra:
         L += ["", "### Infrastructure failures (counted as fails above)", ""] + infra
     L += ["", "### Token totals: router records vs Harbor", "",
-          "| Task | Config | Router prompt tokens (cached) | Harbor input tokens (cached) | Router output | Harbor output |",
-          "|---|---|---|---|---|---|"]
+          "| Task | Config | Router prompt tokens (cached) | Harbor input tokens (cached) | Router output | Harbor output | Of the router's: sub-task prompt / output |",
+          "|---|---|---|---|---|---|---|"]
     for t in tasks:
         for c in CONFIGS:
             r = by.get((t, c))
             if not r:
                 continue
             tt, h = r.totals(), r.harbor_tokens()
-            L.append(f"| {t} | {c} | {tt['prompt']} ({tt['cacheRead']}) | {h['input']} ({h['cached']}) | {tt['output']} | {h['output']} |")
+            L.append(f"| {t} | {c} | {tt['prompt']} ({tt['cacheRead']}) | {h['input']} ({h['cached']}) | {tt['output']} | {h['output']} | {tt['subtask_prompt']} / {tt['subtask_output']} |")
+    L += ["", "Harbor counts the tokens in the parent Pi session only. A sub-task runs in a Pi process of its own, "
+          "so its tokens are in the router's records (last column) and not in Harbor's."]
     L += ["", f"Source: `runs/{split}/`, read by `scripts/make_results.py`."]
     return "\n".join(L)
 

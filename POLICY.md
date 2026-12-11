@@ -1,6 +1,6 @@
 # Copperline model routing policy
 
-This is the plain-language version of `router/policy.yaml` (v0.4.0). The YAML file is what the
+This is the plain-language version of `router/policy.yaml` (v0.5.0). The YAML file is what the
 router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
 fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
 rule cannot be made to fire.
@@ -57,6 +57,9 @@ A session moves through three phases, read from what the agent has done:
    checked in the order listed.
 7. **Effort** is set last.
 
+Those steps run before every call (level 1). When a routed session is about to end, the
+**sub-task rules** are checked once (level 2; see Sub-tasks).
+
 If no available model meets a floor, the strongest one is used and the record says `FLOOR-UNMET`.
 
 ## Floors
@@ -75,7 +78,6 @@ text (`router/test/injection.test.ts`).
 | Rule | When | Moves to | Why |
 |---|---|---|---|
 | `UP-EXPLORED-ENOUGH` | 8 turns exploring without an edit or a test run | the strongest model | It takes over before the first change. |
-| `UP-EARLY-STOP` | 1 or more early stops so far, while still exploring: a cheaper model ended its turn (no tool call, or cut off at its output limit) before the work was verified | the strongest model | Otherwise a cheap model that answers in prose on its first call ends the whole task. The router adds one short message to the session, facts only (`[copperline-router] <model> ended its turn. <strongest> continues the task from here.`), and asks Pi for one more turn; at most 2 per task. Only in routed sessions. |
 | `UP-FAILING-TESTS` | the tests failed 2 runs in a row | one tier up | The same tests failed twice in a row. |
 | `UP-FAILED-COMMANDS` | 3 tool calls in a row failed: commands, and reads or edits that returned an error | one tier up | The model is fumbling its tools. |
 | `UP-NO-PROGRESS` | 5 turns without progress, counted from the first edit or test run | one tier up | No passing test or successful edit for five turns. Reading the code first is not a lack of progress. |
@@ -108,6 +110,25 @@ blocks a move to a stronger model.
 | `HOLD-MAX-SWITCHES` | 4 switches have already happened in this task | Each switch loses reasoning and cache; four is enough. |
 | `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends | Switching would cost more than it saves. |
 
+## Sub-tasks (level 2)
+
+A sub-task runs in a fresh Pi process on the model the rule names. It gets a written spec and none
+of the session's history. The spec holds the task, word for word, and what has been done in the
+workspace: files read, files changed, and the last commands, each marked as having passed or failed.
+It holds no advice about how to do the task, because configuration A gets none. The parent session
+waits for the child, gets nothing added to it, and then ends.
+
+| Rule | When | Hands the task to | Why |
+|---|---|---|---|
+| `SUBTASK-EARLY-STOP` | a model below the strongest ended its turn (no tool call, or cut off at its output limit) and the work is not verified; at most 1 per task; routed sessions only | the strongest model, at the session's effort, with a turn limit of what is left of the task's | Otherwise a cheap model that answers in prose on its first call ends the whole task. A fresh start from the spec also leaves behind the cheap model's out-of-date reasoning. |
+
+What each level gives the work, and what it costs:
+
+| Level | Context the work receives | Cost |
+|---|---|---|
+| 1: a call (`router/auto`) | Pi's whole session as it stands, with no change. After a switch, the other model's thinking blocks are dropped (see below). | Priced before every call: staying warm against switching cold, with the break-even. |
+| 2: a sub-task | Pi's system prompt and tools, plus the spec. Nothing else. | Priced before it starts as a cold first call (`subtask_start.estimate`). The child's own records hold each call's actual tokens and cost, and the parent's `subtask` record sums them. |
+
 ## Rules in the router's code
 
 These are not routing choices, so they are not in `policy.yaml`. They are listed here so every id a
@@ -136,8 +157,9 @@ would throw away the cache. The record does not price this cost, and the results
 is zero. A sub-task is where the router starts fresh: its child gets the written spec, not the
 parent's history.
 
-The only text the router ever adds to a session is the `UP-EARLY-STOP` handover message, and an
-`early_stop` record logs every one.
+The router never adds text to a session and never rewrites a request (`before_provider_request`
+only times the call). The one place it assembles context is a sub-task's spec. Every spec is logged
+in full in a `subtask_start` record.
 
 ## Changing this policy
 

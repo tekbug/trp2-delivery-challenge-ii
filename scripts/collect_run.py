@@ -75,7 +75,11 @@ def main() -> None:
         if sessions:
             copy_text(max(sessions, key=lambda p: p.stat().st_size), out / "pi-session.jsonl")
         for f in sorted((trial / "agent" / "copperline-traces").glob("*")):
-            copy_text(f, out / "copperline-traces" / f.name)
+            if f.is_file():
+                copy_text(f, out / "copperline-traces" / f.name)
+        # A sub-task's child is a Pi session of its own (router/src/subtask.ts); Harbor does not read it.
+        for f in sorted((trial / "agent" / "copperline-traces" / "subtask-sessions").rglob("*.jsonl")):
+            copy_text(f, out / "subtask-sessions" / f.name)
         (out / "SOURCE.txt").write_text(f"Harbor job {a.job.name}, trial {trial.name}, collected {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC\n")
 
         if a.config == "best":

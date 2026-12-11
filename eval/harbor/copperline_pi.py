@@ -110,6 +110,7 @@ class CopperlinePi(Pi):
 
         extension_args = f"--extension {REMOTE_ROUTER}/src/index.ts "
         if self.options.max_turns is not None:
+            env["ROUTER_MAX_TURNS"] = str(self.options.max_turns)  # a sub-task gets what is left of it
             path = await self._write_max_turns_extension(environment, self.options.max_turns)
             extension_args += f"--extension {shlex.quote(path)} "
 

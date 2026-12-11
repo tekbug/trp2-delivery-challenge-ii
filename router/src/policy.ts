@@ -17,6 +17,12 @@ interface EffortPolicy {
 	why?: string;
 }
 interface NoSwitch { id: string; why?: string; min_turns_between_switches?: number; max_switches_per_task?: number }
+/**
+ * Level 2. A sub-task gets a fresh context and a written spec, never the parent's history.
+ * `trigger: early_stop`: a model below `to_tier` ended its turn (no tool call; finished or cut off at
+ * its output limit) in a phase not listed in `unless_phase`.
+ */
+export interface SubtaskRule { id: string; trigger: "early_stop"; unless_phase?: string[]; to_tier: TierRef; effort: string; max_per_task: number; why?: string }
 
 export interface Policy {
 	version: string;
@@ -27,6 +33,7 @@ export interface Policy {
 	step_down: Rule[];
 	no_switch: NoSwitch[];
 	effort?: EffortPolicy;
+	subtasks: SubtaskRule[];
 }
 
 // Placeholders first, so a later replacement cannot rewrite the regex an earlier one inserted.
@@ -54,6 +61,11 @@ export function loadPolicy(path: string): Policy {
 	p.step_up ??= [];
 	p.step_down ??= [];
 	p.no_switch ??= [];
+	p.subtasks ??= [];
+	for (const r of p.subtasks) {
+		if (r.trigger !== "early_stop") throw new Error(`policy ${path}: sub-task rule ${r.id} has unknown trigger ${r.trigger}`);
+		if (!(r.max_per_task >= 1)) throw new Error(`policy ${path}: sub-task rule ${r.id} needs max_per_task >= 1`);
+	}
 	return p;
 }
 
@@ -77,7 +89,6 @@ function counterMet(when: Record<string, number | string> | undefined, f: Featur
 		edits_to_same_region: f.maxSameRegionEdits,
 		green_turns_in_a_row: f.greenTurnsInARow,
 		exploring_turns: f.exploringTurns,
-		early_stops: f.earlyStops ?? 0,
 		cache: f.cache,
 		phase: f.phase,
 	};
