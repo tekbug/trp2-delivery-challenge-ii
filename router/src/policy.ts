@@ -77,6 +77,7 @@ function counterMet(when: Record<string, number | string> | undefined, f: Featur
 		edits_to_same_region: f.maxSameRegionEdits,
 		green_turns_in_a_row: f.greenTurnsInARow,
 		exploring_turns: f.exploringTurns,
+		early_stops: f.earlyStops ?? 0,
 		cache: f.cache,
 		phase: f.phase,
 	};
@@ -142,10 +143,14 @@ export function applyPolicy(
 	let pick = pool.find((m) => m.tier >= target) ?? pool[pool.length - 1];
 	if (floorTier >= 0 && pick.tier < floorTier) unmet.push(`FLOOR-UNMET(min ${floorTier}, best ${pick.tier})`);
 
-	// No-switch rules. They hold the current model, but never below a floor or against a step-up.
+	// No-switch rules. They hold the current model, but never below a floor, never against a step-up
+	// rule, and never against any move to a stronger model, whoever advised it. A missed step up costs
+	// far more than an unneeded one (planning/PAPER-NOTES.md, D2), and a cost rule such as
+	// HOLD-NO-PAYBACK would otherwise keep a cheap model whenever the stronger one is dearer.
 	const switching = current !== undefined && pick.id !== current && available.has(current);
 	const currentMeetsFloor = curTier !== null && curTier >= floorTier;
-	if (switching && currentMeetsFloor && !steppedUp) {
+	const movingUp = curTier !== null && pick.tier > curTier;
+	if (switching && currentMeetsFloor && !steppedUp && !movingUp) {
 		const hold = (id: string) => {
 			fired.push(id);
 			pick = pool.find((m) => m.id === current) ?? pick;

@@ -56,6 +56,10 @@ export interface SessionState {
 	progressThisTurn: boolean;
 	failureThisTurn: boolean;
 	routingOff: boolean;
+	/** Handovers made because a cheaper model ended the run before the work was verified. */
+	earlyStops: number;
+	/** How the last assistant message ended: who wrote it, its stop reason, and how many tool calls it made. */
+	lastAssistant: { model: string; stop: string; toolCalls: number } | null;
 	perModel: Map<string, Totals>;
 	totals: Totals;
 }
@@ -89,6 +93,8 @@ export function newState(sessionId: string): SessionState {
 		progressThisTurn: false,
 		failureThisTurn: false,
 		routingOff: false,
+		earlyStops: 0,
+		lastAssistant: null,
 		perModel: new Map(),
 		totals: emptyTotals(),
 	};
@@ -182,6 +188,9 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 		if (failed) s.failureThisTurn = true;
 		return;
 	}
+	// Any other tool: a failed call (a read of a missing file, an edit whose old text is not there, a
+	// malformed call) counts toward UP-FAILED-COMMANDS like a failed command; a good one ends the run.
+	s.failedCommandsInARow = isError ? s.failedCommandsInARow + 1 : 0;
 	if ((toolName === "edit" || toolName === "write") && !isError) {
 		startWork();
 		s.progressThisTurn = true;

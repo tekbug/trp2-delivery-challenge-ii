@@ -17,6 +17,7 @@ Harbor's timings. A failed trial (infrastructure exception) counts as a fail and
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -127,6 +128,54 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
         elif b.totals()["usd"] > a.totals()["usd"]:
             worse.append(f"- {t}: Best cost more than A ({money(b.totals()['usd'])} vs {money(a.totals()['usd'])}).")
     L += ["", f"### Where Best did worse than A ({split})", ""] + (worse or ["- No task: Best passed every task A passed, at no more than A's cost."])
+
+    # D4 (planning/PAPER-NOTES.md): split each Best run into the two places it can lose to A.
+    # Routing: calls a cheaper model made, and what the switch audit's judge said about them, when an
+    # audit exists (runs/<split>/<task>/best/audit/judgments.jsonl). Handover: switches up, early-stop
+    # handovers, and the strongest model's calls right after a switch up (it starts from another model's
+    # history, without that model's reasoning).
+    L += ["", f"### Best's calls, split by where they can lose to A ({split})", "",
+          "| Task | Best | Cheaper-model calls | Audited: strongest better (major / minor) of judged | Switches up | Early-stop handovers | Strongest-model calls right after a switch up |",
+          "|---|---|---|---|---|---|---|"]
+    for t in tasks:
+        b = by.get((t, "best"))
+        if not b:
+            continue
+        calls = [c for c in b.calls() if c["kind"] != "compaction"]
+        cheap = sum(1 for c in calls if c.get("model") != STRONGEST)
+        ups, after_up, prev_tier = 0, 0, None
+        for c in calls:
+            tier = (c["record"].get("decision") or {}).get("tier")
+            if c["record"].get("switch") and None not in (prev_tier, tier) and tier > prev_tier:
+                ups += 1
+                after_up += c.get("model") == STRONGEST
+            prev_tier = tier if tier is not None else prev_tier
+        early = sum(1 for r in b.records if r.get("kind") == "early_stop")
+        jpath = b.dir / "audit" / "judgments.jsonl"
+        if jpath.exists():
+            js = [json.loads(l) for l in jpath.read_text().splitlines() if l.strip()]
+            judged = [j for j in js if not j.get("error")]
+            major = sum(1 for j in judged if j.get("better") == "strongest" and j.get("harm") == "major")
+            minor = sum(1 for j in judged if j.get("better") == "strongest" and j.get("harm") != "major")
+            audit = f"{major} / {minor} of {len(judged)}"
+        else:
+            audit = "not audited"
+        mark = "pass" if b.passed else "fail"
+        L.append(f"| {t} | {mark} | {cheap} of {len(calls)} | {audit} | {ups} | {early} | {after_up} |")
+
+    # D1: does the strongest model think harder only at the moment of trouble? Output tokens per call on
+    # the strongest model when UP-EFFORT fired, against its other calls, with A's calls for reference.
+    def out_tokens(rs: list, pred) -> list[int]:
+        return [c.get("output") or 0 for r in rs for c in r.calls() if c["kind"] != "compaction" and c.get("model") == STRONGEST and pred(c)]
+    bests = [by[(t, "best")] for t in tasks if (t, "best") in by]
+    As = [by[(t, "A")] for t in tasks if (t, "A") in by]
+    fired = lambda c: "UP-EFFORT" in ((c["record"].get("policy") or {}).get("fired") or [])
+    burst, rest, a_out = out_tokens(bests, fired), out_tokens(bests, lambda c: not fired(c)), out_tokens(As, lambda c: True)
+    mean = lambda xs: f"{sum(xs) / len(xs):,.0f} (n={len(xs)})" if xs else "n/a (n=0)"
+    L += ["", f"### Thinking at the moment of trouble ({split})", "",
+          f"Output tokens per call on {STRONGEST}: Best when `UP-EFFORT` fired {mean(burst)}; Best otherwise {mean(rest)}; "
+          f"configuration A {mean(a_out)}. The rules raise effort only when a step-up rule fires on the strongest model "
+          "(planning/PAPER-NOTES.md, D1)."]
 
     # infrastructure failures, and Harbor's totals beside ours
     infra = [f"- {r.task} x {r.config}: {r.exception}" for t in tasks for c in CONFIGS if (r := by.get((t, c))) and r.exception]

@@ -9,10 +9,9 @@ export const TRACE_SCHEMA = 1;
 
 export class TraceWriter {
 	private file: string;
-	constructor(
-		private dir: string,
-		sessionId: string,
-	) {
+	private dir: string;
+	constructor(dir: string, sessionId: string) {
+		this.dir = dir;
 		mkdirSync(dir, { recursive: true });
 		this.file = join(dir, `${sessionId}.jsonl`);
 	}

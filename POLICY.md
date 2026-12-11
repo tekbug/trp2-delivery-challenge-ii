@@ -1,6 +1,6 @@
 # Copperline model routing policy
 
-This is the plain-language version of `router/policy.yaml` (v0.3.0). The YAML file is what the
+This is the plain-language version of `router/policy.yaml` (v0.4.0). The YAML file is what the
 router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
 fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
 rule cannot be made to fire.
@@ -27,7 +27,15 @@ When the router changes model, the new model does not see the old model's reason
 task, the commands that were run and their output, and whatever the old model wrote in plain text.
 So a cheap model reads the code, and the strongest model makes every change and works out every
 failure. When the strongest model needs more help, it thinks harder instead of handing over,
-because that keeps everything it has seen.
+because that keeps everything it has seen. It thinks harder only at that moment, and goes back to
+the session level once the trouble is over: thinking hard everywhere costs tokens without helping
+(`planning/PAPER-NOTES.md`, D1).
+
+The router, not the model, decides when the situation has changed. It reads what the agent did
+(edits, test runs, failed calls), never what a model says about its own progress. Its rules are
+lopsided on purpose: they move to a stronger model quickly and back down slowly, and nothing that
+saves money can block a move up, because missing a step up costs far more than an unneeded one
+(D2, D5).
 
 A session moves through three phases, read from what the agent has done:
 
@@ -44,8 +52,9 @@ A session moves through three phases, read from what the agent has done:
 3. If no step-up rule fired, **step-down rules** that match lower it.
 4. **Floors** raise the target to their minimum tier. Nothing below this point can go under a floor.
 5. The router picks the cheapest available model at or above the target.
-6. If that means switching, **no-switch rules** may keep the current model, but only when the current
-   model meets every floor and no step-up rule fired. They are checked in the order listed.
+6. If that means moving to a **cheaper** model, **no-switch rules** may keep the current one, provided
+   it meets every floor. They never block a move to a stronger model, whoever advised it. They are
+   checked in the order listed.
 7. **Effort** is set last.
 
 If no available model meets a floor, the strongest one is used and the record says `FLOOR-UNMET`.
@@ -66,8 +75,9 @@ text (`router/test/injection.test.ts`).
 | Rule | When | Moves to | Why |
 |---|---|---|---|
 | `UP-EXPLORED-ENOUGH` | 8 turns exploring without an edit or a test run | the strongest model | It takes over before the first change. |
+| `UP-EARLY-STOP` | 1 or more early stops so far, while still exploring: a cheaper model ended its turn (no tool call, or cut off at its output limit) before the work was verified | the strongest model | Otherwise a cheap model that answers in prose on its first call ends the whole task. The router adds one short message to the session saying what happened (`[copperline-router] … continues the task from here`) and asks Pi for one more turn; at most 2 per task. Only in routed sessions. |
 | `UP-FAILING-TESTS` | the tests failed 2 runs in a row | one tier up | The same tests failed twice in a row. |
-| `UP-FAILED-COMMANDS` | 3 commands in a row failed | one tier up | Three commands in a row failed. |
+| `UP-FAILED-COMMANDS` | 3 tool calls in a row failed: commands, and reads or edits that returned an error | one tier up | The model is fumbling its tools. |
 | `UP-NO-PROGRESS` | 5 turns without progress, counted from the first edit or test run | one tier up | No passing test or successful edit for five turns. Reading the code first is not a lack of progress. |
 | `UP-SAME-REGION` | the same part of a file edited 3 times | one tier up | The agent is going round in circles on one spot. |
 
@@ -88,9 +98,12 @@ Pi sends the level as a per-message effort marker on Sonnet 5.5, so changing it 
 
 ## No switch
 
+Each of these can only keep the current model instead of a **cheaper** one. None of them ever
+blocks a move to a stronger model.
+
 | Rule | Holds the current model when | Why |
 |---|---|---|
-| `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) | A switch in the middle of a sequence hands over half-finished work. |
+| `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) | A move down in the middle of a sequence hands over half-finished work. |
 | `HOLD-MIN-DWELL` | fewer than 3 turns since the last switch | The router cannot flip back and forth. |
 | `HOLD-MAX-SWITCHES` | 4 switches have already happened in this task | Each switch loses reasoning and cache; four is enough. |
 | `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends | Switching would cost more than it saves. |
@@ -102,9 +115,11 @@ record can carry is explained.
 
 | Rule | When | Does |
 |---|---|---|
-| `RETRY-SAME-MODEL` | Pi retries a call that failed (a provider error) | Retries on the same model, at the same thinking level |
+| `RETRY-UP-TIER` | Pi retries a call that failed (a provider error, a rate limit, a context overflow) on a model below the strongest | Retries on the next tier up that fits the context: a free model that is rate-limited or full should not be asked again |
+| `RETRY-SAME-MODEL` | Pi retries a call that failed on the strongest model | Retries on the same model, at the same thinking level, which keeps its cache |
 | `ROUTING-OFF` | the user ran `/route off` | Uses `when_routing_is_off` (Sonnet 5.5) for every call |
-| `DIRECT-CHEAPEST` | Pi asks for a model outside the agent's turn (request reason `direct`) | Uses the cheapest model in the pool |
+| `DIRECT-CURRENT` | Pi asks for a model outside the agent's turn (request reason `direct`: a compaction summary) | Uses the model that served the last call: its cache is warm, it held this context, and the summary becomes what every later call works from |
+| `SKIP-CONTEXT-FIT` | a model's context window cannot hold the next prompt (with 25% slack for other tokenizers) plus room for its reply | Leaves that model out of this decision and lists it in `policy.skipped`; if no model fits, the strongest stays available |
 | `FLOOR-UNMET` | no available model meets a floor | Uses the strongest available model and records the gap |
 
 ## What a switch loses
@@ -113,6 +128,16 @@ Every switch record carries `loses`: the thinking blocks Pi drops because anothe
 the cached tokens the new model has to write again, and what is kept (tool calls and visible text).
 A compaction writes a `cache_reset` record, because the summary rewrites the prefix and the next
 call starts cold on any model. `planning/SWITCH-QUALITY.md` has the details and the measurements.
+
+A switch also **keeps** something that has a cost: the whole history, including approaches that no
+longer apply. Models do worse with out-of-date history even when told it is out of date
+(`planning/PAPER-NOTES.md`, D3). Per-call switches keep the history on purpose, because rewriting it
+would throw away the cache. The record does not price this cost, and the results do not claim it
+is zero. A sub-task is where the router starts fresh: its child gets the written spec, not the
+parent's history.
+
+The only text the router ever adds to a session is the `UP-EARLY-STOP` handover message, and an
+`early_stop` record logs every one.
 
 ## Changing this policy
 

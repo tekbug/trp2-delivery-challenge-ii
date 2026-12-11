@@ -114,3 +114,18 @@ The findings that bear on us:
   restart would throw away the cache. We use the fresh start only at a sub-task boundary (D3).
 - Any reading of the paper as evidence about coding agents. The authors expect their failures to be
   worse with long contexts and noisy tool output, but that is their guess, not something they measured.
+
+## Status: what is built (Fri 11 Dec, night; policy v0.4.0)
+
+| Point | Done | Where | Still to do |
+|---|---|---|---|
+| K1, K2 | yes | `policy.yaml` holds and floors; POLICY.md "The idea" | DESIGN.md |
+| K3 | no | | FAILURES.md taxonomy: global (wrong target) vs local (contradicts the plan after a switch) |
+| K4, D3 | partly | POLICY.md "What a switch loses" names stale history as a cost of keeping history | Sub-task build: the child starts from its spec, bounded by the parent's tier and floors |
+| K5 | partly | policy header says the numbers are guesses | KNOWN_GAPS.md, until tuning settles each number |
+| K6 | yes | Wilson intervals and N per group in `make_results.py`; Opus judge in the audit | |
+| D1 | yes | `UP-EFFORT` / `DOWN-EFFORT`; `make_results.py` "Thinking at the moment of trouble" | DESIGN.md |
+| D2 | yes | Every hold is one-way, never blocking a move up (`policy.ts`; `anti_patterns.test.ts`); `UP-EARLY-STOP`; `RETRY-UP-TIER`; all failed tool calls count | Tuning: break ties toward stepping up sooner |
+| D4 | yes | `make_results.py` "Best's calls, split by where they can lose to A" | Audit verdicts per Best run (`runs/<split>/<task>/best/audit/judgments.jsonl`) once OpenRouter is in |
+| D5 | yes | the router reads tool events only (`injection.test.ts`); the early-stop handler reads the stop reason and tool-call count | Interview drill from records |
+| D6 | no | | CLAIMS.md scope; DESIGN.md "why Sonnet" |

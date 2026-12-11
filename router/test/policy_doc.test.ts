@@ -23,7 +23,7 @@ const yamlRules: Record<string, any>[] = [
 	...raw.no_switch,
 	...(raw.effort?.rules ?? []),
 ];
-const CODE_ONLY = ["RETRY-SAME-MODEL", "ROUTING-OFF", "DIRECT-CHEAPEST", "FLOOR-UNMET"];
+const CODE_ONLY = ["RETRY-UP-TIER", "RETRY-SAME-MODEL", "ROUTING-OFF", "DIRECT-CURRENT", "SKIP-CONTEXT-FIT", "FLOOR-UNMET"];
 const row = (id: string) => doc.split("\n").find((l) => l.startsWith(`| \`${id}\``));
 
 test("every rule in policy.yaml has a row in POLICY.md, with the same numbers", () => {
@@ -88,6 +88,7 @@ const scenarios: Record<string, () => string[]> = {
 	"FLOOR-AUTH": () => fires(advise(0), f({ pathsTouched: ["auth/session.py"] }), ids[0]),
 	"FLOOR-WORK-PHASE": () => fires(advise(0), f({ phase: "working", exploring: false }), ids[0]),
 	"UP-EXPLORED-ENOUGH": () => fires(advise(0), f({ exploringTurns: 8 }), ids[0]),
+	"UP-EARLY-STOP": () => fires(advise(0), f({ earlyStops: 1 }), ids[0]),
 	"UP-FAILING-TESTS": () => fires(advise(0), f({ failingTestRunsInARow: 2 }), ids[0]),
 	"UP-FAILED-COMMANDS": () => fires(advise(0), f({ failedCommandsInARow: 3 }), ids[0]),
 	"UP-NO-PROGRESS": () => fires(advise(0), f({ turnsWithoutProgress: 5 }), ids[0]),

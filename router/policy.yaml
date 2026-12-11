@@ -4,7 +4,8 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
-# v0.3.0 is the cloud pool, before tuning, with Claude Sonnet 5.5 as the strongest model. The tier order of the two free models and the numbers
+# v0.4.0 adds UP-EARLY-STOP and makes every hold one-way (it never blocks a move to a stronger model).
+# v0.3.0 was the cloud pool, before tuning, with Claude Sonnet 5.5 as the strongest model. The tier order of the two free models and the numbers
 # in the rules below are guesses until the tuning runs; v1.0.0 is frozen after tuning, before the
 # held-out runs. A floor that no allowed model can meet is recorded as unmet (FLOOR-UNMET) rather
 # than silently ignored.
@@ -15,8 +16,8 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.3.0
-effective: 2026-12-10
+version: 0.4.0
+effective: 2026-12-11
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
 models:
@@ -58,6 +59,14 @@ step_up:
     when: { exploring_turns: 8 }
     to_tier: strongest
     why: Eight turns of reading without a change or a test run. The strongest model takes over before the first change.
+  - id: UP-EARLY-STOP
+    when: { early_stops: 1, phase: exploring }
+    to_tier: strongest
+    why: >-
+      A cheaper model ended its turn (no tool call, or cut off at its output limit) before the work was
+      verified. The router adds one short message saying so and asks for one more turn, and the
+      strongest model takes that turn and the rest of the reading. Otherwise a cheap model that answers
+      in prose on its first call ends the whole task.
   - id: UP-FAILING-TESTS
     when: { failing_test_runs_in_a_row: 2 }
     by_tiers: 1
@@ -65,7 +74,7 @@ step_up:
   - id: UP-FAILED-COMMANDS
     when: { failed_commands_in_a_row: 3 }
     by_tiers: 1
-    why: Three commands in a row failed.
+    why: Three tool calls in a row failed (commands, and reads or edits that returned an error).
   - id: UP-NO-PROGRESS
     when: { turns_without_progress: 5 }
     by_tiers: 1
@@ -95,12 +104,14 @@ step_down:
     by_tiers: 1
     why: Three good turns in a row and the cache is cold anyway.
 
-# When not to switch at all.
+# When not to switch at all. Every hold is one-way: it can keep the current model instead of moving to a
+# cheaper one, but it never blocks a move to a stronger model, whoever advised it (engine or rule), and
+# never holds a model below a floor. A missed step up costs far more than an unneeded one.
 no_switch:
   - id: HOLD-NO-PAYBACK
     why: Stay when the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends.
   - id: HOLD-MID-TOOL-SEQUENCE
-    why: Do not switch between a tool call and its follow-up unless a step-up rule fired.
+    why: Do not move down between a tool call and its follow-up.
   - id: HOLD-MIN-DWELL
     min_turns_between_switches: 3
     why: At least three turns on a model before switching again, so the router cannot flip back and forth.

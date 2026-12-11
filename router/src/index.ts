@@ -37,6 +37,10 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	const classifierId = process.env.ROUTER_CLASSIFIER ?? "openrouter/~typesafe/jev-latest";
 	const classifierTimeoutMs = Number(process.env.ROUTER_CLASSIFIER_TIMEOUT_MS ?? 4000);
 	const horizonCalls = Number(process.env.ROUTER_HORIZON_CALLS ?? 10);
+	/** Tokenizers differ between providers (Flint and Qwen count about 1.2-1.5x Claude's tokens), so leave room. */
+	const FIT_SLACK = 1.25;
+	/** At most this many early-stop handovers per task, so a handover can never loop. */
+	const MAX_EARLY_STOPS = 2;
 
 	const policy = loadPolicy(policyPath);
 	const prices = loadPrices(pricesPath);
@@ -75,8 +79,24 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			switches: s.switches,
 			turnsSinceSwitch: s.turnsSinceSwitch,
 			pathsTouched: [...s.pathsTouched],
+			earlyStops: s.earlyStops,
 		};
 	}
+
+	/**
+	 * SKIP-CONTEXT-FIT: would the next prompt (with tokenizer slack) plus room for the reply fit in the
+	 * model's context window? A model with no stated window is assumed to fit.
+	 */
+	function fit(ctx: ExtensionContext, id: string, promptTokens: number): { ok: boolean; need: number; window: number | null } {
+		const m = find(ctx, id) as Rec | undefined;
+		const window = typeof m?.contextWindow === "number" && m.contextWindow > 0 ? m.contextWindow : null;
+		const reserve = Math.min(typeof m?.maxTokens === "number" && m.maxTokens > 0 ? m.maxTokens : 8192, 8192);
+		const need = Math.ceil(promptTokens * FIT_SLACK) + reserve;
+		return { ok: window === null || need <= window, need, window };
+	}
+
+	/** Policy models with credentials, strongest first. */
+	const withCredentials = (ctx: ExtensionContext) => [...policy.models].filter((m) => find(ctx, m.id)).sort((a, b) => b.tier - a.tier);
 
 	/** Lent to the engine for one call: a classifier it may ask, bounded by a timeout. Never throws. */
 	function engineContext(ctx: ExtensionContext, signal?: AbortSignal): EngineContext {
@@ -110,12 +130,33 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			const base: Rec = { kind: "decision", session: s.sessionId, call: s.callIndex, reason: request.reason, t_route: now };
 
 			if (request.reason === "retry" && request.failed) {
-				pending = { ...base, decision: { model: keyOf(request.failed.model), rule: "RETRY-SAME-MODEL" }, error: request.failed.message.errorMessage };
+				// A failed call on a model below the strongest moves up one tier (RETRY-UP-TIER): a free model
+				// that is rate-limited, overloaded or out of context should not be asked again. The strongest
+				// model is retried as it is (RETRY-SAME-MODEL), which keeps its cache and thinking signatures.
+				const failedId = keyOf(request.failed.model);
+				const failedTier = tierOf(failedId);
+				const promptNow = s.prefixTokens || roughTokens(request.messages);
+				const up =
+					failedTier === null
+						? undefined
+						: withCredentials(ctx)
+								.reverse()
+								.find((m) => m.tier > failedTier && fit(ctx, m.id, promptNow).ok);
+				const error = request.failed.message.errorMessage;
+				if (up) {
+					pending = { ...base, decision: { model: up.id, tier: up.tier, rule: "RETRY-UP-TIER", from: failedId, switched: true }, error };
+					return { model: find(ctx, up.id)!, thinkingLevel: request.failed.thinkingLevel ?? thinkingLevel };
+				}
+				pending = { ...base, decision: { model: failedId, rule: "RETRY-SAME-MODEL" }, error };
 				return { model: request.failed.model, thinkingLevel: request.failed.thinkingLevel ?? thinkingLevel };
 			}
 			if (s.routingOff || request.reason === "direct") {
-				const id = s.routingOff ? policy.when_routing_is_off : [...policy.models].sort((a, b) => a.tier - b.tier)[0].id;
-				pending = { ...base, decision: { model: id, rule: s.routingOff ? "ROUTING-OFF" : "DIRECT-CHEAPEST" } };
+				// A direct call (a compaction summary) goes to the model that served the last call
+				// (DIRECT-CURRENT): its cache is warm, it held this context, and the summary becomes the
+				// context every later call works from, so it should not be written by a weaker model.
+				const last = s.lastModel && policy.models.some((m) => m.id === s.lastModel) && find(ctx, s.lastModel) ? s.lastModel : undefined;
+				const id = s.routingOff ? policy.when_routing_is_off : (last ?? withCredentials(ctx)[0]?.id ?? policy.when_routing_is_off);
+				pending = { ...base, decision: { model: id, rule: s.routingOff ? "ROUTING-OFF" : "DIRECT-CURRENT" } };
 				return { model: find(ctx, id)!, thinkingLevel };
 			}
 
@@ -126,7 +167,20 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			const warm = current ? isWarm(current, s, now, prices) : false;
 			const f = features(request.reason, current, warm, P, now);
 			const advice = await engine.suggest(f, engineContext(ctx, request.signal));
-			const available = new Set(policy.models.map((m) => m.id).filter((id) => find(ctx, id)));
+			// Models with credentials whose context window holds the next prompt. If none does, the
+			// strongest one stays available (the largest window in every pool we run).
+			const skipped: string[] = [];
+			const creds = withCredentials(ctx);
+			const available = new Set(
+				creds
+					.filter((m) => {
+						const r = fit(ctx, m.id, P + n);
+						if (!r.ok) skipped.push(`${m.id} (needs ~${r.need} tokens, window ${r.window})`);
+						return r.ok;
+					})
+					.map((m) => m.id),
+			);
+			if (available.size === 0 && creds.length > 0) available.add(creds[0].id);
 
 			const stayNow: CallEstimate | null = current ? estimateCall(current, warm, P, n, o, prices) : null;
 			const estimates: Rec = {};
@@ -149,7 +203,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 				...base,
 				features: f,
 				engine: { name: engine.name, advice },
-				policy: { version: policy.version, fired: d.fired, unmet: d.unmet },
+				policy: { version: policy.version, fired: skipped.length ? [...d.fired, "SKIP-CONTEXT-FIT"] : d.fired, unmet: d.unmet, ...(skipped.length ? { skipped } : {}) },
 				decision: { model: d.model, tier: d.tier, effort: level, from: current ?? null, switched },
 				estimate: { stay: stayNow, chosen, ...estimates },
 			};
@@ -206,6 +260,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			ttft_s: firstTokenAt ? (firstTokenAt - start) / 1000 : null,
 		};
 		onAssistantMessage(s, id, Array.isArray(m.content) ? m.content : []);
+		s.lastAssistant = {
+			model: id,
+			stop: String(m.stopReason ?? ""),
+			toolCalls: Array.isArray(m.content) ? m.content.filter((b: Rec) => b?.type === "toolCall").length : 0,
+		};
 		if (s.lastModel !== undefined && s.lastModel !== id) {
 			s.switches += 1;
 			s.turnsSinceSwitch = 0;
@@ -251,6 +310,31 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		onToolResult(s, e.toolName, e.input ?? {}, Boolean(e.isError), text);
 	});
 	pi.on("turn_end", () => onTurnEnd(s));
+
+	// UP-EARLY-STOP. A model below the strongest ended the run (no tool call; finished or cut off at its
+	// output limit) before the work was verified. Without this, a cheap model that answers in prose on
+	// its first call ends the whole task before the strongest model ever sees it. The router adds one
+	// short message saying what happened and asks Pi for one more turn; the policy rule then routes it
+	// to the strongest model. Only for routed sessions, only if the policy has the rule, at most
+	// MAX_EARLY_STOPS times. Reads the stop reason and tool-call count, never the message text.
+	const earlyStopRule = policy.step_up.some((r) => r.id === "UP-EARLY-STOP");
+	pi.on("agent_before_settle", (event, ctx) => {
+		const last = s.lastAssistant;
+		if (!earlyStopRule || s.routingOff || ctx.model?.provider !== "router" || !last) return;
+		if (last.toolCalls > 0 || (last.stop !== "stop" && last.stop !== "length")) return;
+		const phase = phaseOf(s);
+		if (phase === "verified" || s.earlyStops >= MAX_EARLY_STOPS) return;
+		const top = withCredentials(ctx)[0];
+		const tier = tierOf(last.model);
+		if (!top || tier === null || tier >= top.tier) return;
+		s.earlyStops += 1;
+		const content =
+			`[copperline-router] ${last.model} ended its turn while the task was still ${phase} ` +
+			`(no test had passed after a change). ${top.id} continues the task from here.`;
+		trace.write({ kind: "early_stop", session: s.sessionId, call: s.callIndex, rule: "UP-EARLY-STOP", model: last.model, stop: last.stop, phase, handover_to: top.id, message: content });
+		const e = event as Rec;
+		return { entries: [...(e.entries ?? []), { type: "custom_message", customType: "copperline-router", content, display: true }], continue: true } as any;
+	});
 
 	pi.on("session_compact", (event, ctx) => {
 		s.compactedSinceLastCall = true; // a compaction rebuilds the prefix: treat it as a cache reset

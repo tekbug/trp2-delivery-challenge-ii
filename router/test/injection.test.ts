@@ -57,7 +57,10 @@ test("the router listens to no event that carries the task text or a user messag
 	const events = [...src.matchAll(/pi\.on\("([a-z_]+)"/g)].map((m) => m[1]).sort();
 	// Each of these carries usage, tool inputs and results, or lifecycle data; none carries the prompt.
 	// A new handler fails this test until someone checks what it reads.
+	// agent_before_settle (UP-EARLY-STOP) reads the last message's stop reason and tool-call count,
+	// recorded in message_end; it passes the proposed entries through and never reads their text.
 	assert.deepEqual(events, [
+		"agent_before_settle",
 		"before_provider_request",
 		"cache_warming_decision",
 		"message_end",
