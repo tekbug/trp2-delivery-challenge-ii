@@ -14,6 +14,8 @@
 #   best-local     router/auto over eval/tuning-local (qwen3-0.6b, local Flint, Sonnet 5.5)
 #                  B-local and best-local stand in for B and best until the OpenRouter credit is in;
 #                  tuning only, never held-out (EXPERIMENTS.md, E1).
+#   oracle         Harbor's oracle agent: applies the task's reference fix, no model. Shows whether a task
+#                  can pass in this environment at all (EXPERIMENTS.md, E5).
 #
 # Local configs need scripts/llama-flint.sh running (and Docker Model Runner for qwen3-0.6b).
 # Keys come from .env by name, only those listed below; values never appear on a command line.
@@ -64,6 +66,8 @@ B-local|best-local)
 		COPPERLINE_MODELS=eval/tuning-local/models.json
 	if [ "$CONFIG" = B-local ]; then model=llama/flint-v1.1; else model=router/auto; fi
 	exec harbor run "${src[@]}" "${ours[@]}" -m "$model" "${common[@]}" "$@" ;;
+oracle)
+	exec harbor run "${src[@]}" -a oracle "${common[@]}" "$@" ;;
 *)
 	echo "unknown config $CONFIG" >&2; exit 2 ;;
 esac
