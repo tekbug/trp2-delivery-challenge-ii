@@ -75,7 +75,7 @@ text (`router/test/injection.test.ts`).
 | Rule | When | Moves to | Why |
 |---|---|---|---|
 | `UP-EXPLORED-ENOUGH` | 8 turns exploring without an edit or a test run | the strongest model | It takes over before the first change. |
-| `UP-EARLY-STOP` | 1 or more early stops so far, while still exploring: a cheaper model ended its turn (no tool call, or cut off at its output limit) before the work was verified | the strongest model | Otherwise a cheap model that answers in prose on its first call ends the whole task. The router adds one short message to the session saying what happened (`[copperline-router] … continues the task from here`) and asks Pi for one more turn; at most 2 per task. Only in routed sessions. |
+| `UP-EARLY-STOP` | 1 or more early stops so far, while still exploring: a cheaper model ended its turn (no tool call, or cut off at its output limit) before the work was verified | the strongest model | Otherwise a cheap model that answers in prose on its first call ends the whole task. The router adds one short message to the session, facts only (`[copperline-router] <model> ended its turn. <strongest> continues the task from here.`), and asks Pi for one more turn; at most 2 per task. Only in routed sessions. |
 | `UP-FAILING-TESTS` | the tests failed 2 runs in a row | one tier up | The same tests failed twice in a row. |
 | `UP-FAILED-COMMANDS` | 3 tool calls in a row failed: commands, and reads or edits that returned an error | one tier up | The model is fumbling its tools. |
 | `UP-NO-PROGRESS` | 5 turns without progress, counted from the first edit or test run | one tier up | No passing test or successful edit for five turns. Reading the code first is not a lack of progress. |

@@ -328,9 +328,10 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		const tier = tierOf(last.model);
 		if (!top || tier === null || tier >= top.tier) return;
 		s.earlyStops += 1;
-		const content =
-			`[copperline-router] ${last.model} ended its turn while the task was still ${phase} ` +
-			`(no test had passed after a change). ${top.id} continues the task from here.`;
+		// Facts only: who stopped and who continues. No advice about the task (an earlier wording that
+		// mentioned tests was followed by Sonnet's first test run in four runs; configuration A never gets
+		// such a hint, so it would bias the comparison: EXPERIMENTS.md, E3).
+		const content = `[copperline-router] ${last.model} ended its turn. ${top.id} continues the task from here.`;
 		trace.write({ kind: "early_stop", session: s.sessionId, call: s.callIndex, rule: "UP-EARLY-STOP", model: last.model, stop: last.stop, phase, handover_to: top.id, message: content });
 		const e = event as Rec;
 		return { entries: [...(e.entries ?? []), { type: "custom_message", customType: "copperline-router", content, display: true }], continue: true } as any;
