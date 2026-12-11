@@ -58,7 +58,12 @@ can move a long session from Sonnet (1M context) to a 32K local model. The trace
 happens. If it does, it goes in KNOWN_GAPS.md, along with whether the same can happen on the OpenRouter
 pool.
 
-**Results:** pending; filled in when the runs finish.
+**First results (router v0.3.0):** Best ended all three tasks after **one call**. Qwen, on the first
+call, answered in prose without calling a tool. Pi took that as the end of the task, so Sonnet never saw
+it. These runs are kept as `tune-best-local-v040pre-<task>`; they led to E3. B was stopped part-way
+through faker to make room for the E3 check, and is rerun after Best.
+
+**Results (router v0.4.0):** pending.
 
 ## E2. Held-out config A (Fri 11 Dec, night)
 
@@ -70,5 +75,38 @@ Anthropic key.
   its model.
 - **Independence from tuning:** tuning can still change the policy and engine for Best before Best's
   held-out runs, without making A's runs stale.
+
+**Results:** pending.
+
+## E3. Router v0.4.0: no arbitrary limits on Best (Fri 11 Dec, night)
+
+**Why:** E1 showed a cheap model can end a whole task. A review of the decision path then found five
+more ways the router held Best back for no good reason. Each is now fixed, and each is pinned by a
+test in `router/test/anti_patterns.test.ts`, which drives `index.ts` through a fake of Pi.
+
+| Anti-pattern | Fix |
+|---|---|
+| A cheap model answering in prose ends the task | `UP-EARLY-STOP`: one short handover message and one more turn, on Sonnet |
+| A hold blocks a move up. `HOLD-NO-PAYBACK` kept the cheap model whenever the engine advised a dearer one, because a dearer model never "pays back" | Every hold is one-way: it can block a move down, never a move up |
+| A failed cheap call is retried on the same model | `RETRY-UP-TIER` |
+| A compaction summary is written by the cheapest model | `DIRECT-CURRENT`: the model that held the context |
+| A model whose window cannot hold the prompt is chosen | `SKIP-CONTEXT-FIT` |
+| Failed reads and edits do not count as failures | `UP-FAILED-COMMANDS` counts every failed tool call |
+
+**Pipeline check (faker-2309, local pool):** it works under Harbor's print mode.
+- Qwen stopped after call 0, the router logged `early_stop`, and Sonnet made the six calls after it.
+- The task passed: $0.027, 7 calls.
+
+**Bias found and removed:**
+- **What happened:** the first handover message ended with "(no test had passed after a change)". In
+  this run, Sonnet ran `pytest` for the first time in four runs (A never had, on any tuning task).
+  Configuration A never gets such a hint.
+- **Fix:** the message now states only who stopped and who continues (commit `87e154e`).
+- **What counts:** the check run is kept as `tune-best-local-msg1-joke2k__faker-2309` and is **not** a
+  tuning result. All three Best tuning tasks were rerun with the final wording, and those reruns count,
+  whatever they show.
+
+**Disclosed:** `UP-EARLY-STOP`'s message is the only text the router ever adds to a session, so Best's
+conversation can differ from A's by one line. POLICY.md and KNOWN_GAPS.md say so.
 
 **Results:** pending.
