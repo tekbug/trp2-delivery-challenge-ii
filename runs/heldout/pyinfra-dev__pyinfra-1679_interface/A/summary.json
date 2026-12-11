@@ -1,0 +1,43 @@
+{
+  "trial": "pyinfra-dev__pyinfra-1679_interf__nDACcws",
+  "task": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 246.865,
+    "agent_setup": 157.111612,
+    "agent": 19.073749,
+    "verifier": 3.562908
+  },
+  "harbor_tokens": {
+    "input": 20908,
+    "cached": 11743,
+    "output": 1597,
+    "usd": 0.0400528
+  },
+  "router": {
+    "calls": 3,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 3,
+        "input": 8,
+        "cacheRead": 11743,
+        "cacheWrite": 9157,
+        "output": 1597,
+        "usd": 0.0400528
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 20908,
+    "cached_tokens": 11743,
+    "cache_hit_rate": 0.5616510426630955,
+    "output_tokens": 1597,
+    "usd": 0.0400528,
+    "rules_fired": {}
+  }
+}

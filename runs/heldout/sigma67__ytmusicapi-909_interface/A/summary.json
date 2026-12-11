@@ -1,0 +1,43 @@
+{
+  "trial": "sigma67__ytmusicapi-909_interfac__7VsZX5q",
+  "task": "swe-rebench/sigma67__ytmusicapi-909_interface",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 23.71756,
+    "agent_setup": 87.566729,
+    "agent": 116.683285,
+    "verifier": 84.368385
+  },
+  "harbor_tokens": {
+    "input": 48381,
+    "cached": 37533,
+    "output": 2011,
+    "usd": 0.0509773
+  },
+  "router": {
+    "calls": 5,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 5,
+        "input": 12,
+        "cacheRead": 37533,
+        "cacheWrite": 10836,
+        "output": 2011,
+        "usd": 0.050977299999999996
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 48381,
+    "cached_tokens": 37533,
+    "cache_hit_rate": 0.7757797482482793,
+    "output_tokens": 2011,
+    "usd": 0.050977299999999996,
+    "rules_fired": {}
+  }
+}

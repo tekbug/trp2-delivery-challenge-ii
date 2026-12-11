@@ -74,12 +74,25 @@ Anthropic key.
 
 - **Settings:** the same as the tuning runs (thinking `medium`, `max_turns=100`); job names are
   `heldout-A-<task>`.
-- **Policy:** the router loads policy v0.3.0 but only observes. A is pinned to Sonnet, so no rule changes
-  its model.
+- **Policy:** the router only observes. A is pinned to Sonnet, so no rule changes its model. Each trial
+  loaded the policy current when it started: v0.3.0 (hermes-webui, pyinfra), v0.4.0 (copier, fusesoc)
+  and v0.5.0 (ytmusicapi). The rules that changed apply only to routed sessions, so A's runs are
+  unaffected.
 - **Independence from tuning:** tuning can still change the policy and engine for Best before Best's
   held-out runs, without making A's runs stale.
 
-**Results:** pending.
+**Results:** 2 of 5 passed, $0.257 in all (mean $0.051 a task). Collected into `runs/heldout/<task>/A/`.
+
+| Task | Result | Cost | Calls | Agent time |
+|---|---|---|---|---|
+| hermes-webui-330 | fail | $0.072 | 7 | 32 s |
+| pyinfra-1679 | fail | $0.040 | 3 | 19 s |
+| copier-2646 | pass | $0.062 | 11 | 183 s |
+| fusesoc-776 | pass | $0.032 | 4 | 21 s |
+| ytmusicapi-909 | fail | $0.051 | 5 | 117 s |
+
+No run had an infrastructure error; every verifier ran. The three fails are to be read in
+FAILURES.md.
 
 ## E3. Router v0.4.0: no arbitrary limits on Best (Fri 11 Dec, night)
 

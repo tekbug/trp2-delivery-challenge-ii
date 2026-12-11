@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "04046926-e4fa-4894-8510-d14afec2f1ce",
+    "task_name": "swe-rebench/sigma67__ytmusicapi-909_interface",
+    "trial_name": "sigma67__ytmusicapi-909_interfac__7VsZX5q",
+    "trial_uri": "file://<repo>/eval/jobs/heldout-A-sigma67__ytmusicapi-909_interface/sigma67__ytmusicapi-909_interfac__7VsZX5q",
+    "task_id": {
+        "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/sigma67__ytmusicapi-909_interface"
+    },
+    "source": null,
+    "task_checksum": "30375d64af3679e013b1a8aa5e2862d695bb9db11168fa223ba85e745ee5c5ae",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/sigma67__ytmusicapi-909_interface",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "sigma67__ytmusicapi-909_interfac__7VsZX5q",
+        "trials_dir": "eval/jobs/heldout-A-sigma67__ytmusicapi-909_interface",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "anthropic/claude-sonnet-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "thinking": "medium",
+                "max_turns": 100
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": 4096,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "c2189766-92d5-4405-abca-58d1760ee2e3",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "claude-sonnet-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 48381,
+        "n_cache_tokens": 37533,
+        "n_output_tokens": 2011,
+        "cost_usd": 0.0509773,
+        "model_usage": {
+            "anthropic/claude-sonnet-5-5": {
+                "n_input_tokens": 48381,
+                "n_cache_tokens": 37533,
+                "n_output_tokens": 2011,
+                "cost_usd": 0.050977299999999996
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T19:36:02.695907Z",
+    "finished_at": "2026-12-11T19:41:26.221498Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T19:36:02.728320Z",
+        "finished_at": "2026-12-11T19:36:26.445880Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T19:36:26.445949Z",
+        "finished_at": "2026-12-11T19:37:54.012678Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T19:37:54.013098Z",
+        "finished_at": "2026-12-11T19:39:50.696383Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T19:39:51.010018Z",
+        "finished_at": "2026-12-11T19:41:15.378403Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

@@ -1,0 +1,43 @@
+{
+  "trial": "copier-org__copier-2646__4kHcJSg",
+  "task": "swe-rebench/copier-org__copier-2646",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 35.396825,
+    "agent_setup": 119.990018,
+    "agent": 182.725165,
+    "verifier": 20.56455
+  },
+  "harbor_tokens": {
+    "input": 88689,
+    "cached": 77952,
+    "output": 2698,
+    "usd": 0.0616057
+  },
+  "router": {
+    "calls": 11,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 11,
+        "input": 24,
+        "cacheRead": 77952,
+        "cacheWrite": 10713,
+        "output": 2698,
+        "usd": 0.0616057
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 88689,
+    "cached_tokens": 77952,
+    "cache_hit_rate": 0.8789365084734296,
+    "output_tokens": 2698,
+    "usd": 0.0616057,
+    "rules_fired": {}
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "trial": "nesquena__hermes-webui-330_inter__Dwxv4WV",
+  "task": "swe-rebench/nesquena__hermes-webui-330_interface",
+  "model": "claude-sonnet-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 22.852143,
+    "agent_setup": 136.895095,
+    "agent": 31.801457,
+    "verifier": 2.105499
+  },
+  "harbor_tokens": {
+    "input": 81360,
+    "cached": 63754,
+    "output": 2121,
+    "usd": 0.0715924
+  },
+  "router": {
+    "calls": 7,
+    "per_model": {
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 7,
+        "input": 16,
+        "cacheRead": 63754,
+        "cacheWrite": 17590,
+        "output": 2121,
+        "usd": 0.07159240000000001
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 81360,
+    "cached_tokens": 63754,
+    "cache_hit_rate": 0.7836037364798427,
+    "output_tokens": 2121,
+    "usd": 0.07159240000000001,
+    "rules_fired": {}
+  }
+}
