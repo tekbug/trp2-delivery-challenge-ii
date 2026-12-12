@@ -17,8 +17,8 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
    gives the pass rate without it. A second task, `nesquena__hermes-webui-330_interface`, cannot be passed from its text
    alone: its "Interface" section is empty in the dataset, and that section names the setting the tests check. The project's
    own fix passes, because it knows the name.
-4. **`HELDOUT.md` was reformatted.** The introduction and links were changed after the list was first committed. The
-   five ids and their order were not. The list as we received it is in commit `5e30792`.
+4. **`HELDOUT.md` was reformatted for part of Saturday,** while the runs were going on. It is now the list exactly as we
+   received it (commit `5e30792`). Only its introduction and link style had changed, never the five ids or their order.
 5. **Runs overlapped.** Up to four trials ran at once on one laptop, on emulated `amd64` images. This makes
    wall-clock times longer and noisier than they would be alone. It also lets one run read a prompt cache that
    another paid for, which RESULTS.md measures ("Cache left by other runs").
