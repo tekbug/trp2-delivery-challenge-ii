@@ -73,6 +73,22 @@ be 0.245. We do not use that figure. Their written conditions were not met.
 "the tests pass" is the signal that lets work leave the strongest model, and it was wrong more often than right. The fix is to
 count a pass only when the output shows a passing test, and to treat anything else as unknown.
 
+## Why three tasks failed
+
+`RESULTS.md` lists the failing tests. This is our reading of them, from the changes in `runs/heldout/*/*/pi-session.jsonl`.
+Best failed the same three tasks as A, and for nearly the same reasons. Opus wrote the code in both.
+
+| Task | A | Best | B |
+|---|---|---|---|
+| hermes-webui | Skipped the setup wizard whenever chat was ready. The tests want that only when the setting `HERMES_WEBUI_SKIP_ONBOARDING` is on. A also let the setting skip the wizard when chat was not ready | The same first mistake, without the setting | No code written |
+| pyinfra | Gave the jump host the target's timeout (5 s) and not its own (7 s). It also left out a `timeout=None` that a test checks for | The same first mistake | No code written |
+| ytmusicapi | 3 of 25 target tests call the live YouTube Music service, and they fail with the project's own fix too | The same 3 | No code written |
+
+**hermes-webui was not a fair test.** Its task text ends with an empty "Interface" section. The dataset's own record has the
+missing text, and it names the setting the tests check. We sent the text exactly as published, so no model was told the name.
+Together with ytmusicapi, that leaves three tasks that could be passed from what the model was given. Each configuration
+passed two of them, and pyinfra is the one that a better fix would have passed.
+
 ## Failures around the router, not of it
 
 | What happened | What we did |
@@ -82,5 +98,5 @@ count a pass only when the output shows a passing test, and to treat anything el
 | An agent printed its environment, and an API key with it (B on ytmusicapi, call 41). The key then went to Flint's provider with the rest of the conversation | `scripts/collect_run.py` now replaces credentials with `[REDACTED]`, and this run file is redacted. Nothing in the router or the adapter prevents it (`KNOWN_GAPS.md`, 23) |
 | B ran out of its 50 minutes on four tasks of five | The hidden tests still decide: fusesoc passed, because the fix was already written. The other three are fails, "out of time" in `RESULTS.md`: B wrote no code in any of them |
 | B looked for the published fix in all five tasks: pip's cache, git objects, GitHub, and on ytmusicapi the test log folder | It found nothing, because upstream was blocked and the folders were empty. Its two passes are its own work |
-| hermes-webui's task text leaves out the setting its tests check (`KNOWN_GAPS.md`, 3) | It stays in every table, explained in `RESULTS.md` |
+| hermes-webui's task text leaves out the setting its tests check (`KNOWN_GAPS.md`, 3) | It stays in every table, and is explained above |
 | ytmusicapi cannot pass on this machine, even with the project's own fix (`eval/oracle/`) | It stays in every table, marked |

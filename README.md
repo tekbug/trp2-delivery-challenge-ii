@@ -45,7 +45,8 @@ The first argument is `A`, `B` or `best`. The second is a file with task ids in 
 two keys from `.env`, runs each task through Harbor, and copies the results to `runs/` and `traces/`. Setup (Harbor,
 the dataset, the task images) is in `eval/README.md`.
 
-Then build the tables and check them:
+`RESULTS.md` is written entirely by a script, from `runs/`. Write it, then run the tests, which fail if the file differs from
+what the script writes:
 
 ```bash
 python3 scripts/make_results.py --write RESULTS.md
@@ -61,7 +62,7 @@ node --test router/test/*.test.ts && python3 -m unittest discover -s scripts/tes
 |---|---|
 | `POLICY.md`, `router/policy.yaml` | The routing rules in plain words, and the file the router enforces |
 | `DESIGN.md` | Engines, routing levels, the cost model, what a switch loses |
-| `RESULTS.md`, `runs/`, `traces/` | A, B and Best on the held-out tasks, the run files, and one record per Best decision |
+| `RESULTS.md`, `runs/`, `traces/` | A, B and Best on the held-out tasks (a generated file), the run files, and one record per Best decision |
 | `PREDICTIONS.md`, `FAILURES.md` | What we predicted would fail, and what did |
 | `CLAIMS.md`, `KNOWN_GAPS.md` | What we claim and how sure we are, and what we know is missing |
 | `MEMO.md` | One page for Copperline's VP of Engineering |

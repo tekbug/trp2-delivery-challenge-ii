@@ -55,4 +55,4 @@ work on Opus.
 **To turn it off, type `/route off`.** The session goes to Opus 5.5 at once. `/route on` resumes. To leave the router out
 altogether, start Pi with `pi --model anthropic/claude-opus-5-5`.
 
-Evidence: `RESULTS.md`, `CLAIMS.md`, `KNOWN_GAPS.md`.
+Evidence: `RESULTS.md`, `FAILURES.md`, `CLAIMS.md`, `KNOWN_GAPS.md`.

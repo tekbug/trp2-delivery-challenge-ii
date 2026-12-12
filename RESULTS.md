@@ -1,59 +1,25 @@
 # Results
 
-A, B and Best on the five tasks in `HELDOUT.md`, one run each, on 12 December 2026. **A** is Opus 5.5 on every call, **B**
-is Flint 1.1 on every call, and **Best** is the router (`router/auto`, `rules` engine, policy v1.0.0). All three run Pi
-1.8.0 at thinking level `medium`, with the same limits and with upstream sources blocked.
+`scripts/make_results.py` wrote this file from `runs/heldout/`, for the tasks in `HELDOUT.md`. Do not edit it by hand. To write it again:
 
-## In short
+```bash
+python3 scripts/make_results.py --write RESULTS.md
+```
 
-- **Best passed the same two tasks as A and cost 29% less:** $1.0253 against $1.4376, or $0.5126 against $0.7188 for each
-  passed task.
-- **Best did worse than A in two ways.** It was slower on three tasks (pyinfra, copier and fusesoc), and on fusesoc it
-  also cost 10% more.
-- **B passed the same two tasks for $0, so on passes and dollars alone it beats both.** It paid in time: about 49 minutes
-  a task, against 3.8 for A and 6.1 for Best. It hit the 50-minute limit on four tasks of five (on fusesoc the fix was
-  already in place). On the three tasks that nobody passed, B never changed any code: it was still reading when its time ran
-  out. A and Best wrote a fix each time, and passed 27 and 28 of the 32 target tests.
-- **These runs do not show that the router solves more tasks than Flint alone.**
-- **Five tasks cannot show that Best is as good as A.** Two passes of five fits a true pass rate from 12% to 77%. And the
-  same model given the same prompt twice has moved its cost by −38% to +62% (`EXPERIMENTS.md`, E4), so one task's cost
-  difference means little.
+## Configurations (heldout)
 
-## Why three tasks failed
-
-Best failed the same three tasks as A, and for nearly the same reasons. Opus wrote the code in both.
-
-| Task | A | Best | B |
+| | A | B | Best |
 |---|---|---|---|
-| hermes-webui | Skipped the setup wizard whenever chat was ready. The tests want that only when the setting `HERMES_WEBUI_SKIP_ONBOARDING` is on. A also let the setting skip the wizard when chat was not ready. 2 tests that passed before the change now fail | The same first mistake, without the setting. 1 test that passed before now fails | No code written |
-| pyinfra | Gave the jump host the target's timeout (5 s) and not its own (7 s). It also left out a `timeout=None` that a test checks for. 2 of 3 target tests failed | The same first mistake. 1 of 3 target tests failed | No code written |
-| ytmusicapi | 3 of 25 target tests call the live YouTube Music service, and they fail with the project's own fix too | The same 3 | No code written |
+| Model asked for | anthropic/claude-opus-5-5 | openrouter/recursive/flint-v1.1:free | router/auto |
+| Models that served calls | anthropic/claude-opus-5-5 | openrouter/recursive/flint-v1.1:free | anthropic/claude-haiku-5-5, anthropic/claude-opus-5-5, openrouter/recursive/flint-v1.1:free |
+| Pi version | 1.8.0 | 1.8.0 | 1.8.0 |
+| Thinking level | medium | medium | medium |
+| Turn limit | 100 | 100 | 100 |
+| Policy version | none: one model on every call | none: one model on every call | 1.0.0 |
+| Runs | 5, one per task | 5, one per task | 5, one per task |
+| Started (UTC) | 2026-12-12 | 2026-12-12 | 2026-12-12 |
 
-**hermes-webui was not a fair test.** Its task text ends with an empty "Interface" section. The dataset's own record has the
-missing text, and it names the setting the tests check. We sent the text exactly as published, so no model was told the name.
-Together with ytmusicapi, that leaves three tasks that could be passed from what the model was given: each configuration
-passed two of them, and pyinfra is the one that a better fix would have passed.
-
-## Reading the numbers
-
-- **Where the saving came from.** Opus wrote 15,590 tokens in Best and 32,828 in A. That is $0.34 of the $0.41 saved. Best
-  also read $0.10 less from cache, and paid $0.04 more for uncached input, because each switch writes the whole prompt to
-  Opus's cache.
-- **Why Best was slower.** On pyinfra and fusesoc it waited for Flint, whose free tier took 20 to 55 seconds on some calls.
-  On copier it was a test run: Best's hit its own 20-minute limit, and A's was killed after 11 minutes with the fix already
-  in place. So copier's times say little about routing.
-- **Estimates against the bill.** The router priced every policy switch before making it, and the bills came in between
-  28% under and 21% over. Two things explain the gap. It guesses that the next reply will be as long as the last. And it
-  prices a switch as fully cold, when Anthropic often still held 1,310 to 2,297 tokens of Pi's system prompt from another run.
-  The size of the prompt, which the decision depends on, was off by 3% on a switch. On the other paid calls the errors
-  nearly cancel: $0.6147 estimated, $0.6261 billed.
-- **What B's $0 means.** It is OpenRouter's free tier. B made 310 calls and sent 8.7 million prompt tokens, against 73 calls
-  and 1.3 million for A. On your own machines that work would have a cost, and we did not measure it.
-- **When a switch pays.** None of these did, in dollars. Staying on Flint is free, and the router moves to Opus for quality.
-  `DESIGN.md` has the table of when moving down from Opus pays.
-
-<!-- make_results:begin (generated by scripts/make_results.py; do not edit by hand) -->
-### Summary (heldout, 5 tasks)
+## Summary (heldout, 5 tasks)
 
 | | A | B | Best |
 |---|---|---|---|
@@ -73,11 +39,11 @@ passed two of them, and pyinfra is the one that a better fix would have passed.
 
 The total is everything the configuration spent, failed tasks included. Uncached input includes cache writes. Wall-clock time is the agent's, without setup and the verifier.
 
-Not passable here (Harbor's oracle, which applies the reference fix, fails them: `eval/oracle/`): sigma67__ytmusicapi-909_interface. Over the other 4 tasks: A 2/4; B 2/4; best 2/4.
+Not passable here (Harbor's oracle, which applies the reference fix, fails them: `eval/oracle/`): sigma67__ytmusicapi-909_interface. Over the other 4 tasks: A 2/4; B 2/4; Best 2/4.
 
 Best cost 71% of A's dollars and passed 2 tasks to A's 2.
 
-### Per task (heldout)
+## Per task (heldout)
 
 | Task | A | B | Best | Best: calls on claude-opus-5-5 | Best: switches |
 |---|---|---|---|---|---|
@@ -97,14 +63,40 @@ Hidden tests passed: the tests the fix must make pass; the tests that passed bef
 | olofk__fusesoc-776_interface | 1 of 1; 14 of 14 | 1 of 1; 14 of 14 | 1 of 1; 14 of 14 | 1 of 1; 14 of 14 |
 | sigma67__ytmusicapi-909_interface | 22 of 25; 0 of 0 | 22 of 25; 0 of 0 | 0 of 25; 0 of 0 | 22 of 25; 0 of 0 |
 
-### Where Best did worse than A (heldout)
+## Hidden tests that failed (heldout)
+
+"Target" tests are the ones the fix must make pass. "Regression" tests passed before the change and must still pass.
+
+| Task | Configuration | Target tests that failed | Regression tests that failed | Of these, fail with the reference fix too |
+|---|---|---|---|---|
+| nesquena__hermes-webui-330_interface | A | none | `test_skip_env_set_but_not_chat_ready_does_not_skip`, `test_skip_env_unset_leaves_default_false` | 0 of 2 |
+| nesquena__hermes-webui-330_interface | B | `test_api_key_set_in_os_environ_after_apply`, `test_skip_env_1_and_chat_ready_marks_completed`, `test_skip_env_true_and_chat_ready_marks_completed`, `test_skip_env_yes_and_chat_ready_marks_completed` | none | 0 of 4 |
+| nesquena__hermes-webui-330_interface | Best | none | `test_skip_env_unset_leaves_default_false` | 0 of 1 |
+| pyinfra-dev__pyinfra-1679_interface | A | `test_load_ssh_config_proxyjump`, `test_proxyjump_propagates_connecttimeout` | none | 0 of 2 |
+| pyinfra-dev__pyinfra-1679_interface | B | `test_connecttimeout_sets_timeout_kwarg`, `test_load_ssh_config_proxyjump`, `test_proxyjump_propagates_connecttimeout` | none | 0 of 3 |
+| pyinfra-dev__pyinfra-1679_interface | Best | `test_proxyjump_propagates_connecttimeout` | none | 0 of 1 |
+| sigma67__ytmusicapi-909_interface | A | `test_get_playlist_audiobook` (2 cases), `test_get_playlist_author` | none | 3 of 3 |
+| sigma67__ytmusicapi-909_interface | B | all 25 | none | 3 of 25 |
+| sigma67__ytmusicapi-909_interface | Best | `test_get_playlist_audiobook` (2 cases), `test_get_playlist_author` | none | 3 of 3 |
+
+## Where Best did worse than A (heldout)
 
 - pyinfra-dev__pyinfra-1679_interface: Best took longer than A (1.6 min vs 1.4 min).
 - copier-org__copier-2646: Best took longer than A (23.8 min vs 12.9 min).
 - olofk__fusesoc-776_interface: Best cost more than A ($0.1369 vs $0.1249).
 - olofk__fusesoc-776_interface: Best took longer than A (2.2 min vs 1.1 min).
 
-### Estimates against the bill (heldout, Best)
+## Calls, tokens and dollars by model (heldout)
+
+| Configuration | Model | Calls | Cached input tokens | Uncached input tokens | Output tokens | Cost |
+|---|---|---|---|---|---|---|
+| A | anthropic/claude-opus-5-5 | 73 | 1,221,680 | 105,262 | 32,828 | $1.4376 |
+| B | openrouter/recursive/flint-v1.1:free | 310 | 7,656,576 | 994,019 | 137,971 | $0.0000 |
+| Best | anthropic/claude-opus-5-5 | 41 | 748,744 | 112,427 | 15,590 | $1.0236 |
+| Best | openrouter/recursive/flint-v1.1:free | 22 | 51,584 | 44,763 | 2,693 | $0.0000 |
+| Best | anthropic/claude-haiku-5-5 | 3 | 10,088 | 10,136 | 646 | $0.0017 |
+
+## Estimates against the bill (heldout, Best)
 
 Before every call the router writes down what staying and switching would cost. "Billed" is the usage the provider reported, at its prices.
 
@@ -119,7 +111,7 @@ Before every call the router writes down what staying and switching would cost. 
 
 Median error in the size of the prompt: 3.1% (n=5) on switches, 0.3% (n=59) on other calls. Median error in dollars over every paid call: 20.8% (n=43); 34 of 43 were within 50%. Paid calls without a switch, added up: estimated $0.6147, billed $0.6261. A call that failed is left out.
 
-### Best's calls, split by where they can lose to A (heldout)
+## Best's calls, split by where they can lose to A (heldout)
 
 | Task | Best | Cheaper-model calls | Audited: strongest better (major / minor) of judged | Switches up | Strongest-model calls right after a switch up | Sub-tasks (level 2): child calls, cost |
 |---|---|---|---|---|---|---|
@@ -131,11 +123,11 @@ Median error in the size of the prompt: 3.1% (n=5) on switches, 0.3% (n=59) on o
 
 A sub-task's child starts fresh from a written spec, so it is the router's other handover: its calls are counted in every total above, and listed in the last column.
 
-### Thinking at the moment of trouble (heldout)
+## Thinking at the moment of trouble (heldout)
 
 Output tokens per call on anthropic/claude-opus-5-5: Best when `UP-EFFORT` fired 378 (n=6); Best otherwise 381 (n=35); configuration A 450 (n=73). The rules raise effort only when a step-up rule fires on the strongest model (planning/PAPER-NOTES.md, D1).
 
-### Upstream lookups (heldout)
+## Upstream lookups (heldout)
 
 Upstream blocked: while the agent worked, its container could reach only the model APIs (`eval/harbor/upstream_block.py`). Attempts are commands that tried to fetch the project from GitHub or PyPI; found by `scripts/upstream.py`, which sees downloads, not what a model remembers from training.
 
@@ -143,9 +135,9 @@ Upstream blocked: while the agent worked, its container could reach only the mod
 |---|---|---|---|---|---|
 | A | 5 | 5 of 5 | 2 | 2 | none |
 | B | 5 | 5 of 5 | 5 | 6 | none |
-| best | 5 | 5 of 5 | 0 | 0 | none |
+| Best | 5 | 5 of 5 | 0 | 0 | none |
 
-### Cache left by other runs (heldout)
+## Cache left by other runs (heldout)
 
 Anthropic's prompt cache belongs to the account, not the run. A run that starts within five minutes of another reads Pi's system prompt, and sometimes the task, from the cache the other run paid for. The costs above are what was billed; the last column is what they would be without this.
 
@@ -153,9 +145,9 @@ Anthropic's prompt cache belongs to the account, not the run. A run that starts 
 |---|---|---|---|---|
 | A | 3 of 5 | 6,891 | $0.0331 | $1.4706 |
 | B | 0 of 5 | 0 | $0.0000 | $0.0000 |
-| best | 5 of 5 | 10,498 | $0.0504 | $1.0757 |
+| Best | 5 of 5 | 10,498 | $0.0504 | $1.0757 |
 
-### Cache warming by Pi (heldout)
+## Cache warming by Pi (heldout)
 
 During a long test run Pi 1.8.0 re-reads the prompt every few minutes to keep Anthropic's cache alive, when that should save at least $0.05. It does so only when the session's own model declares a cache lifetime, so a routed session (`router/auto`) gets none. These requests reach none of the router's hooks. Their cost, from Pi's session file, is in every dollar figure above.
 
@@ -163,9 +155,9 @@ During a long test run Pi 1.8.0 re-reads the prompt every few minutes to keep An
 |---|---|---|---|
 | A | 1 of 5 | 2 | $0.0105 |
 | B | 0 of 5 | 0 | $0.0000 |
-| best | 0 of 5 | 0 | $0.0000 |
+| Best | 0 of 5 | 0 | $0.0000 |
 
-### Trials that ended in an exception (the verifier's reward decides pass or fail)
+## Trials that ended in an exception (the verifier's reward decides pass or fail)
 
 - nesquena__hermes-webui-330_interface x B: AgentTimeoutError: Agent execution timed out after 3000.0 seconds
 - pyinfra-dev__pyinfra-1679_interface x B: AgentTimeoutError: Agent execution timed out after 3000.0 seconds
@@ -173,27 +165,24 @@ During a long test run Pi 1.8.0 re-reads the prompt every few minutes to keep An
 - olofk__fusesoc-776_interface x B: AgentTimeoutError: Agent execution timed out after 3000.0 seconds (the verifier still ran, and passed)
 - sigma67__ytmusicapi-909_interface x B: AgentTimeoutError: Agent execution timed out after 3000.0 seconds
 
-### Token totals: router records vs Harbor
+## Token totals: router records vs Harbor
 
 | Task | Config | Router prompt tokens (cached) | Harbor input tokens (cached) | Router output | Harbor output | Of the router's: sub-task prompt / output |
 |---|---|---|---|---|---|---|
 | nesquena__hermes-webui-330_interface | A | 577801 (540441) | 577801 (540441) | 9958 | 9958 | 0 / 0 |
 | nesquena__hermes-webui-330_interface | B | 1560619 (1230464) | 1560619 (1230464) | 22545 | 22545 | 0 / 0 |
-| nesquena__hermes-webui-330_interface | best | 431143 (373324) | 431143 (373324) | 3455 | 3455 | 0 / 0 |
+| nesquena__hermes-webui-330_interface | Best | 431143 (373324) | 431143 (373324) | 3455 | 3455 | 0 / 0 |
 | pyinfra-dev__pyinfra-1679_interface | A | 118429 (104830) | 118429 (104830) | 5905 | 5905 | 0 / 0 |
 | pyinfra-dev__pyinfra-1679_interface | B | 1054058 (946432) | 1054058 (946432) | 33910 | 33910 | 0 / 0 |
-| pyinfra-dev__pyinfra-1679_interface | best | 46722 (28760) | 46722 (28760) | 3066 | 3066 | 0 / 0 |
+| pyinfra-dev__pyinfra-1679_interface | Best | 46722 (28760) | 46722 (28760) | 3066 | 3066 | 0 / 0 |
 | copier-org__copier-2646 | A | 401842 (377931) | 401842 (377931) | 8232 | 8232 | 0 / 0 |
 | copier-org__copier-2646 | B | 2649382 (2494592) | 2649382 (2494592) | 27658 | 27658 | 0 / 0 |
-| copier-org__copier-2646 | best | 201051 (163153) | 201051 (163153) | 5372 | 5372 | 0 / 0 |
+| copier-org__copier-2646 | Best | 201051 (163153) | 201051 (163153) | 5372 | 5372 | 0 / 0 |
 | olofk__fusesoc-776_interface | A | 77879 (67224) | 77879 (67224) | 2908 | 2908 | 0 / 0 |
 | olofk__fusesoc-776_interface | B | 1606915 (1549056) | 1606915 (1549056) | 25477 | 25477 | 0 / 0 |
-| olofk__fusesoc-776_interface | best | 153191 (127810) | 153191 (127810) | 2505 | 2505 | 0 / 0 |
+| olofk__fusesoc-776_interface | Best | 153191 (127810) | 153191 (127810) | 2505 | 2505 | 0 / 0 |
 | sigma67__ytmusicapi-909_interface | A | 150991 (131254) | 150991 (131254) | 5825 | 5825 | 0 / 0 |
 | sigma67__ytmusicapi-909_interface | B | 1779621 (1436032) | 1779621 (1436032) | 28381 | 28381 | 0 / 0 |
-| sigma67__ytmusicapi-909_interface | best | 145635 (117369) | 145635 (117369) | 4531 | 4531 | 0 / 0 |
+| sigma67__ytmusicapi-909_interface | Best | 145635 (117369) | 145635 (117369) | 4531 | 4531 | 0 / 0 |
 
 Harbor counts the tokens in the parent Pi session only. A sub-task runs in a Pi process of its own, so its tokens are in the router's records (last column) and not in Harbor's.
-
-Source: `runs/heldout/`, read by `scripts/make_results.py`.
-<!-- make_results:end -->
