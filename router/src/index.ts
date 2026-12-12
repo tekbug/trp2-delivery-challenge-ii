@@ -53,6 +53,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	let s: SessionState = newState("unstarted");
 	let trace = new TraceWriter(traceDir, `unstarted-${process.pid}`);
 	let pending: Rec | null = null;
+	let beforeFailure: SessionState | null = null; // the session before a failed call, to price its retry
 	let requestSentAt: number | null = null;
 	let firstTokenAt: number | null = null;
 	/** Prompt tokens of the session's first call: Pi's system prompt and tools, plus the task. */
@@ -158,7 +159,24 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 								.find((m) => m.tier > failedTier && fit(ctx, m.id, promptNow).ok);
 				const error = request.failed.message.errorMessage;
 				if (up) {
-					pending = { ...base, decision: { model: up.id, tier: up.tier, rule: "RETRY-UP-TIER", from: failedId, switched: true }, error };
+					// Priced like any other switch, from the session as it stood before the failed call, which
+					// reported no usage. "Stay" is what that call would have cost on the model that failed.
+					const was = beforeFailure ?? s;
+					const P = was.prefixTokens || promptNow;
+					const n = was.prefixTokens === 0 ? 0 : newTokens(failedId, was.lastOutputTokens, was.newToolChars, prices);
+					const o = was.lastOutputTokens || 400;
+					const warm = was.lastModel !== undefined && isWarm(failedId, was, now, prices);
+					const loses = switchLosses(s, up.id, warm ? P : 0);
+					pending = {
+						...base,
+						decision: { model: up.id, tier: up.tier, rule: "RETRY-UP-TIER", from: failedId, switched: true },
+						estimate: {
+							stay: estimateCall(failedId, warm, P, n, o, prices),
+							chosen: estimateCall(up.id, false, promptAfterSwitch(P + n, loses.thinking_dropped.chars, failedId, up.id, prices), 0, o, prices),
+						},
+						loses,
+						error,
+					};
 					return { model: find(ctx, up.id)!, thinkingLevel: request.failed.thinkingLevel ?? thinkingLevel };
 				}
 				pending = { ...base, decision: { model: failedId, rule: "RETRY-SAME-MODEL" }, error };
@@ -245,6 +263,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 
 	pi.on("session_start", (_event, ctx) => {
 		s = newState(ctx.sessionManager.getSessionId());
+		beforeFailure = null;
 		trace = new TraceWriter(traceDir, s.sessionId);
 		firstPrompt = 0;
 		trace.write({ kind: "session_start", session: s.sessionId, policy: policy.version, engine: engine.name, model: ctx.model ? keyOf(ctx.model) : null, pid: process.pid, subtask_of: subtaskOf });
@@ -305,6 +324,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		recent.push(rec);
 		if (recent.length > 20) recent.shift();
 
+		// A failed call reports no usage. Keep what the session knew before it, to price the retry.
+		if (m.stopReason !== "error") beforeFailure = null;
+		else beforeFailure ??= { ...s };
 		if (firstPrompt === 0 && prompt > 0) [firstPrompt, firstModel] = [prompt, id];
 		s.newToolChars = 0; // this prompt held them
 		s.prefixTokens = prompt;

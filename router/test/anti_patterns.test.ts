@@ -296,6 +296,27 @@ test("RETRY-UP-TIER: a failed cheap call moves up a tier; a failed strongest cal
 	assert.deepEqual(rules, ["RETRY-UP-TIER", "RETRY-SAME-MODEL"]);
 });
 
+test("RETRY-UP-TIER is priced before it happens, from the session as it stood before the failed call", async () => {
+	const h = harness();
+	assert.equal(await h.call({}), CHEAP);
+	h.answer(CHEAP, "toolUse", 1);
+	const before = h.records().at(-1)!;
+	assert.equal(await h.call({}), CHEAP);
+	h.answer(CHEAP, "error", 0, 0);
+	const failed = { model: { provider: split(CHEAP)[0], id: split(CHEAP)[1] }, thinkingLevel: "medium", message: { stopReason: "error", errorMessage: "connection closed" } };
+	assert.equal(await h.call({ reason: "retry", failed }), MID);
+	h.answer(MID, "toolUse", 1);
+	const r = h.records().at(-1)!;
+	const prompt = before.actual.input + before.actual.cacheRead + before.actual.cacheWrite;
+	assert.equal(r.decision.rule, "RETRY-UP-TIER");
+	assert.equal(r.estimate.stay.cache, "warm");
+	assert.equal(r.estimate.stay.tokens.cached, prompt);
+	assert.equal(r.estimate.chosen.model, MID);
+	assert.equal(r.estimate.chosen.cache, "cold");
+	assert.ok(r.estimate.chosen.tokens.uncached >= prompt);
+	assert.ok(r.loses && typeof r.drift.usd === "number");
+});
+
 test("DIRECT-CURRENT: a compaction summary goes to the model that held the context", async () => {
 	const h = harness();
 	h.answer(STRONG, "toolUse", 1);
