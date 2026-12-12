@@ -1,0 +1,6 @@
+Copperline router receipt  (policy 1.0.0, engine rules, session 01a26a56-37a6-7416-bd5f-160203ae3a88)
+  openrouter/recursive/flint-v1.1:free: 5 calls, $0.0000, 12416 cached / 20903 uncached input, 654 output
+  anthropic/claude-opus-5-5: 11 calls, $0.3128, 360908 cached / 36916 uncached input, 2801 output
+  total: 16 calls, $0.3128, 1 switches
+  cache hit rate: 86.6% of prompt tokens read from cache
+  ESTIMATE, staying on anthropic/claude-opus-5-5 (configuration A's model): $0.4119 (same tokens re-priced; a pinned run would differ)

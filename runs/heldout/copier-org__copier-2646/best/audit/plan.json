@@ -1,0 +1,49 @@
+{
+ "session": "/repo/runs/heldout/copier-org__copier-2646/best/pi-session.jsonl",
+ "trace": "/repo/runs/heldout/copier-org__copier-2646/best/copperline-traces/01a26a5b-5b4a-76f9-9478-2184dad1f6b8.jsonl",
+ "counterfactual": "anthropic/claude-opus-5-5",
+ "reasoning": "medium",
+ "eligible": 5,
+ "selected": [
+  {
+   "call": 0,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 1590,
+   "est_usd": 0.051925
+  },
+  {
+   "call": 1,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 1734,
+   "est_usd": 0.041557
+  },
+  {
+   "call": 2,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 3716,
+   "est_usd": 0.055385199999999996
+  },
+  {
+   "call": 3,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 4119,
+   "est_usd": 0.044137300000000004
+  },
+  {
+   "call": 4,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 5118,
+   "est_usd": 0.0487282
+  }
+ ]
+}

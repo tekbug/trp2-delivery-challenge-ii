@@ -1,0 +1,43 @@
+{
+  "trial": "sigma67__ytmusicapi-909_interfac__hXgWora",
+  "task": "swe-rebench/sigma67__ytmusicapi-909_interface",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.837974,
+    "agent_setup": 6.377312,
+    "agent": 82.979886,
+    "verifier": 133.666432
+  },
+  "harbor_tokens": {
+    "input": 150991,
+    "cached": 131254,
+    "output": 5825,
+    "usd": 0.2414158
+  },
+  "router": {
+    "calls": 9,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 9,
+        "input": 20,
+        "cacheRead": 131254,
+        "cacheWrite": 19717,
+        "output": 5825,
+        "usd": 0.2414158
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 150991,
+    "cached_tokens": 131254,
+    "cache_hit_rate": 0.8692835996847494,
+    "output_tokens": 5825,
+    "usd": 0.2414158,
+    "rules_fired": {}
+  }
+}

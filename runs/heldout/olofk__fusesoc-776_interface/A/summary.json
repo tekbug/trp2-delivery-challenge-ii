@@ -1,0 +1,43 @@
+{
+  "trial": "olofk__fusesoc-776_interface__2sURk8t",
+  "task": "swe-rebench/olofk__fusesoc-776_interface",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 4.070533,
+    "agent_setup": 6.740366,
+    "agent": 66.024965,
+    "verifier": 13.458145
+  },
+  "harbor_tokens": {
+    "input": 77879,
+    "cached": 67224,
+    "output": 2908,
+    "usd": 0.1248578
+  },
+  "router": {
+    "calls": 10,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 10,
+        "input": 22,
+        "cacheRead": 67224,
+        "cacheWrite": 10633,
+        "output": 2908,
+        "usd": 0.1248578
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 77879,
+    "cached_tokens": 67224,
+    "cache_hit_rate": 0.8631851975500456,
+    "output_tokens": 2908,
+    "usd": 0.1248578,
+    "rules_fired": {}
+  }
+}

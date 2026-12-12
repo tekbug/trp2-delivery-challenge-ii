@@ -1,0 +1,54 @@
+{
+  "trial": "pyinfra-dev__pyinfra-1679_interf__qUM8H3T",
+  "task": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.90694,
+    "agent_setup": 9.469235,
+    "agent": 94.627994,
+    "verifier": 1.761351
+  },
+  "harbor_tokens": {
+    "input": 46722,
+    "cached": 28760,
+    "output": 3066,
+    "usd": 0.105007
+  },
+  "router": {
+    "calls": 7,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 6255,
+        "cacheRead": 14080,
+        "cacheWrite": 0,
+        "output": 889,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 2,
+        "input": 4,
+        "cacheRead": 14680,
+        "cacheWrite": 11703,
+        "output": 2177,
+        "usd": 0.105007
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 46722,
+    "cached_tokens": 28760,
+    "cache_hit_rate": 0.615555840931467,
+    "output_tokens": 3066,
+    "usd": 0.105007,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 1,
+      "HOLD-MID-TOOL-SEQUENCE": 1
+    }
+  }
+}

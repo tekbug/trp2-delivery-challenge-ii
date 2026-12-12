@@ -1,0 +1,63 @@
+{
+  "trial": "sigma67__ytmusicapi-909_interfac__Qqt5nRy",
+  "task": "swe-rebench/sigma67__ytmusicapi-909_interface",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 4.095124,
+    "agent_setup": 6.609237,
+    "agent": 68.752774,
+    "verifier": 89.62167
+  },
+  "harbor_tokens": {
+    "input": 145635,
+    "cached": 117369,
+    "output": 4531,
+    "usd": 0.18076593000000002
+  },
+  "router": {
+    "calls": 13,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 2,
+        "input": 1935,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 52,
+        "usd": 0.0
+      },
+      "anthropic/claude-haiku-5-5": {
+        "calls": 3,
+        "input": 6,
+        "cacheRead": 10088,
+        "cacheWrite": 10130,
+        "output": 646,
+        "usd": 0.00169073
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 8,
+        "input": 16,
+        "cacheRead": 107281,
+        "cacheWrite": 16179,
+        "output": 3833,
+        "usd": 0.17907520000000002
+      }
+    },
+    "switches": 2,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 145635,
+    "cached_tokens": 117369,
+    "cache_hit_rate": 0.8059120403749099,
+    "output_tokens": 4531,
+    "usd": 0.18076593000000002,
+    "rules_fired": {
+      "HOLD-MID-TOOL-SEQUENCE": 2,
+      "UP-EXPLORED-ENOUGH": 5,
+      "FLOOR-WORK-PHASE": 3
+    }
+  }
+}

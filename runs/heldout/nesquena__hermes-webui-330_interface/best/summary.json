@@ -1,0 +1,58 @@
+{
+  "trial": "nesquena__hermes-webui-330_inter__zYiQeJV",
+  "task": "swe-rebench/nesquena__hermes-webui-330_interface",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.898628,
+    "agent_setup": 6.316948,
+    "agent": 117.441907,
+    "verifier": 2.235101
+  },
+  "harbor_tokens": {
+    "input": 431143,
+    "cached": 373324,
+    "output": 3455,
+    "usd": 0.31275959999999997
+  },
+  "router": {
+    "calls": 16,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 20903,
+        "cacheRead": 12416,
+        "cacheWrite": 0,
+        "output": 654,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 11,
+        "input": 22,
+        "cacheRead": 360908,
+        "cacheWrite": 36894,
+        "output": 2801,
+        "usd": 0.3127596
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 431143,
+    "cached_tokens": 373324,
+    "cache_hit_rate": 0.865893682606467,
+    "output_tokens": 3455,
+    "usd": 0.3127596,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 3,
+      "HOLD-MID-TOOL-SEQUENCE": 6,
+      "FLOOR-WORK-PHASE": 2,
+      "UP-FAILING-TESTS": 1,
+      "UP-EFFORT": 1,
+      "DOWN-EFFORT": 1
+    }
+  }
+}

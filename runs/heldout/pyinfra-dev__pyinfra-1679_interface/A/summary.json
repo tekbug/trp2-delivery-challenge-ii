@@ -1,0 +1,43 @@
+{
+  "trial": "pyinfra-dev__pyinfra-1679_interf__rhSqACF",
+  "task": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.885997,
+    "agent_setup": 9.180993,
+    "agent": 84.50171,
+    "verifier": 1.884396
+  },
+  "harbor_tokens": {
+    "input": 118429,
+    "cached": 104830,
+    "output": 5905,
+    "usd": 0.207039
+  },
+  "router": {
+    "calls": 10,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 10,
+        "input": 22,
+        "cacheRead": 104830,
+        "cacheWrite": 13577,
+        "output": 5905,
+        "usd": 0.207039
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 118429,
+    "cached_tokens": 104830,
+    "cache_hit_rate": 0.8851717062543802,
+    "output_tokens": 5905,
+    "usd": 0.207039,
+    "rules_fired": {}
+  }
+}

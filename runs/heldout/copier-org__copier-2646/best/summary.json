@@ -1,0 +1,58 @@
+{
+  "trial": "copier-org__copier-2646__FwGzV7W",
+  "task": "swe-rebench/copier-org__copier-2646",
+  "model": "router/auto",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.88235,
+    "agent_setup": 9.471021,
+    "agent": 1427.766144,
+    "verifier": 24.301019
+  },
+  "harbor_tokens": {
+    "input": 201051,
+    "cached": 163153,
+    "output": 5372,
+    "usd": 0.2898244
+  },
+  "router": {
+    "calls": 17,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 5141,
+        "cacheRead": 11136,
+        "cacheWrite": 0,
+        "output": 589,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 12,
+        "input": 24,
+        "cacheRead": 152017,
+        "cacheWrite": 32733,
+        "output": 4783,
+        "usd": 0.28982440000000004
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 201051,
+    "cached_tokens": 163153,
+    "cache_hit_rate": 0.8115005645333772,
+    "output_tokens": 5372,
+    "usd": 0.28982440000000004,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 4,
+      "FLOOR-WORK-PHASE": 7,
+      "HOLD-MID-TOOL-SEQUENCE": 1,
+      "UP-FAILING-TESTS": 4,
+      "UP-EFFORT": 4,
+      "UP-NO-PROGRESS": 2
+    }
+  }
+}

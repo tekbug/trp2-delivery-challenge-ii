@@ -1,0 +1,47 @@
+{
+ "session": "/repo/runs/heldout/sigma67__ytmusicapi-909_interface/best/pi-session.jsonl",
+ "trace": "/repo/runs/heldout/sigma67__ytmusicapi-909_interface/best/copperline-traces/01a26a58-7b18-7247-afac-c924fefb7ae2.jsonl",
+ "counterfactual": "anthropic/claude-opus-5-5",
+ "reasoning": "medium",
+ "eligible": 4,
+ "selected": [
+  {
+   "call": 0,
+   "served_by": "openrouter/recursive/flint-v1.1:free",
+   "phase": "exploring",
+   "fired": [],
+   "prompt_tokens": 1935,
+   "est_usd": 0.0545125
+  },
+  {
+   "call": 2,
+   "served_by": "anthropic/claude-haiku-5-5",
+   "phase": null,
+   "fired": [
+    "RETRY-UP-TIER"
+   ],
+   "prompt_tokens": 4560,
+   "est_usd": 0.0742
+  },
+  {
+   "call": 3,
+   "served_by": "anthropic/claude-haiku-5-5",
+   "phase": "exploring",
+   "fired": [
+    "HOLD-MID-TOOL-SEQUENCE"
+   ],
+   "prompt_tokens": 5532,
+   "est_usd": 0.048658
+  },
+  {
+   "call": 4,
+   "served_by": "anthropic/claude-haiku-5-5",
+   "phase": "exploring",
+   "fired": [
+    "HOLD-MID-TOOL-SEQUENCE"
+   ],
+   "prompt_tokens": 10132,
+   "est_usd": 0.07615960000000001
+  }
+ ]
+}

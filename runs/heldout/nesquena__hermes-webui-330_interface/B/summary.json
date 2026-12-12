@@ -1,0 +1,43 @@
+{
+  "trial": "nesquena__hermes-webui-330_inter__S6zundN",
+  "task": "swe-rebench/nesquena__hermes-webui-330_interface",
+  "model": "recursive/flint-v1.1:free",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+  "seconds": {
+    "environment_setup": 3.822395,
+    "agent_setup": 434.200821,
+    "agent": 3002.279664,
+    "verifier": 2.244688
+  },
+  "harbor_tokens": {
+    "input": 1560619,
+    "cached": 1230464,
+    "output": 22545,
+    "usd": null
+  },
+  "router": {
+    "calls": 51,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 51,
+        "input": 330155,
+        "cacheRead": 1230464,
+        "cacheWrite": 0,
+        "output": 22545,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 1560619,
+    "cached_tokens": 1230464,
+    "cache_hit_rate": 0.7884461229806891,
+    "output_tokens": 22545,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

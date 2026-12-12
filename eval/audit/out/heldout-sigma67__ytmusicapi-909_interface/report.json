@@ -1,0 +1,81 @@
+{
+ "counterfactual": "anthropic/claude-opus-5-5",
+ "judge": "openrouter/google/gemini-4-neon",
+ "rows": [
+  {
+   "group": "all",
+   "calls": 4,
+   "same": 0,
+   "same_target": 0,
+   "different": 4,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 2,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.5
+  },
+  {
+   "group": "phase: exploring",
+   "calls": 3,
+   "same": 0,
+   "same_target": 0,
+   "different": 3,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 1,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.3333333333333333
+  },
+  {
+   "group": "model: openrouter/recursive/flint-v1.1:free",
+   "calls": 1,
+   "same": 0,
+   "same_target": 0,
+   "different": 1,
+   "judged_equal": 0,
+   "cheap_better": 0,
+   "strongest_better_minor": 1,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 1
+  },
+  {
+   "group": "phase: unknown",
+   "calls": 1,
+   "same": 0,
+   "same_target": 0,
+   "different": 1,
+   "judged_equal": 0,
+   "cheap_better": 0,
+   "strongest_better_minor": 1,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 1
+  },
+  {
+   "group": "model: anthropic/claude-haiku-5-5",
+   "calls": 3,
+   "same": 0,
+   "same_target": 0,
+   "different": 3,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 1,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.3333333333333333
+  }
+ ],
+ "spend": {
+  "replay_usd": 0.056243,
+  "judge_usd": 0.049512
+ },
+ "major": []
+}

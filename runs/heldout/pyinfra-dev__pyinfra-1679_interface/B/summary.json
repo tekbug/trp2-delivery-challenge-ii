@@ -1,0 +1,43 @@
+{
+  "trial": "pyinfra-dev__pyinfra-1679_interf__RNfDg2N",
+  "task": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+  "model": "recursive/flint-v1.1:free",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+  "seconds": {
+    "environment_setup": 3.865194,
+    "agent_setup": 8.827318,
+    "agent": 3002.29661,
+    "verifier": 1.789475
+  },
+  "harbor_tokens": {
+    "input": 1054058,
+    "cached": 946432,
+    "output": 33910,
+    "usd": null
+  },
+  "router": {
+    "calls": 40,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 40,
+        "input": 107626,
+        "cacheRead": 946432,
+        "cacheWrite": 0,
+        "output": 33910,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 1054058,
+    "cached_tokens": 946432,
+    "cache_hit_rate": 0.8978936642955132,
+    "output_tokens": 33910,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

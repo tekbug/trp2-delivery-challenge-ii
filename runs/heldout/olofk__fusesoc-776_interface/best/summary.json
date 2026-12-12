@@ -1,0 +1,57 @@
+{
+  "trial": "olofk__fusesoc-776_interface__G37KZNE",
+  "task": "swe-rebench/olofk__fusesoc-776_interface",
+  "model": "router/auto",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 4.087468,
+    "agent_setup": 6.526542,
+    "agent": 134.458673,
+    "verifier": 8.471797
+  },
+  "harbor_tokens": {
+    "input": 153191,
+    "cached": 127810,
+    "output": 2505,
+    "usd": 0.1369356
+  },
+  "router": {
+    "calls": 13,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 10529,
+        "cacheRead": 13952,
+        "cacheWrite": 0,
+        "output": 509,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 8,
+        "input": 16,
+        "cacheRead": 113858,
+        "cacheWrite": 14836,
+        "output": 1996,
+        "usd": 0.13693560000000002
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 153191,
+    "cached_tokens": 127810,
+    "cache_hit_rate": 0.8343179429600955,
+    "output_tokens": 2505,
+    "usd": 0.13693560000000002,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 1,
+      "FLOOR-WORK-PHASE": 5,
+      "HOLD-MID-TOOL-SEQUENCE": 2,
+      "UP-FAILING-TESTS": 1,
+      "UP-EFFORT": 1
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Copperline router receipt  (policy 1.0.0, engine rules, session 01a26a5d-d22e-72cd-a1b1-6aac41d8923e)
+  anthropic/claude-opus-5-5: 10 calls, $0.2070, 104830 cached / 13599 uncached input, 5905 output
+  total: 10 calls, $0.2070, 0 switches
+  cache hit rate: 88.5% of prompt tokens read from cache
+  ESTIMATE, staying on anthropic/claude-opus-5-5 (configuration A's model): $0.2070 (same tokens re-priced; a pinned run would differ)

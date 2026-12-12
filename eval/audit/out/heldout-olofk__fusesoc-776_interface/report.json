@@ -1,0 +1,53 @@
+{
+ "counterfactual": "anthropic/claude-opus-5-5",
+ "judge": "openrouter/google/gemini-4-neon",
+ "rows": [
+  {
+   "group": "all",
+   "calls": 5,
+   "same": 0,
+   "same_target": 0,
+   "different": 5,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.6
+  },
+  {
+   "group": "phase: exploring",
+   "calls": 5,
+   "same": 0,
+   "same_target": 0,
+   "different": 5,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.6
+  },
+  {
+   "group": "model: openrouter/recursive/flint-v1.1:free",
+   "calls": 5,
+   "same": 0,
+   "same_target": 0,
+   "different": 5,
+   "judged_equal": 2,
+   "cheap_better": 0,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.6
+  }
+ ],
+ "spend": {
+  "replay_usd": 0.09233419999999999,
+  "judge_usd": 0.058679999999999996
+ },
+ "major": []
+}

@@ -1,0 +1,43 @@
+{
+  "trial": "copier-org__copier-2646__qgQQRtF",
+  "task": "swe-rebench/copier-org__copier-2646",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": "NonZeroAgentExitCodeError: Command failed (exit 137): pi_instruction_f8876fe7ca8448618065169d37947f56=\"$PI_INSTRUCTION_F8876FE7CA8448618065169D37947F56\"; unset PI_INSTRUCTION_F8876FE7CA84",
+  "seconds": {
+    "environment_setup": 3.716382,
+    "agent_setup": 9.341656,
+    "agent": 776.63359,
+    "verifier": 318.257402
+  },
+  "harbor_tokens": {
+    "input": 401842,
+    "cached": 377931,
+    "output": 8232,
+    "usd": 0.35973520000000003
+  },
+  "router": {
+    "calls": 22,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 22,
+        "input": 46,
+        "cacheRead": 377931,
+        "cacheWrite": 23865,
+        "output": 8232,
+        "usd": 0.35973520000000003
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 401842,
+    "cached_tokens": 377931,
+    "cache_hit_rate": 0.9404965135550789,
+    "output_tokens": 8232,
+    "usd": 0.35973520000000003,
+    "rules_fired": {}
+  }
+}
