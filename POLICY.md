@@ -116,6 +116,9 @@ Pi sends the level as a per-message effort marker on Opus 5.5, so changing it ke
 |---|---|---|---|
 | `DOWN-GREEN-AND-COLD` | 3 good turns in a row and the cache is cold | one tier down | Moving costs no cache at a cold moment. `FLOOR-WORK-PHASE` blocks this until the change is tested. |
 
+The engine can also advise a cheaper tier. The `rules` engine does so as soon as a change is verified, without
+waiting for three good turns. That advice goes through the same checks: the floors first, then the no-switch rules.
+
 ## No switch
 
 Each of these can only keep the current model instead of a **cheaper** one. None of them ever
@@ -126,7 +129,7 @@ blocks a move to a stronger model.
 | `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) and the cache is warm | A move down in the middle of a sequence hands over half-finished work and throws away a warm cache. When a long command has let the cache expire, the second reason is gone; `FLOOR-WORK-PHASE` still blocks the move until the change is tested. |
 | `HOLD-MIN-DWELL` | fewer than 3 turns since the last switch | The router cannot flip back and forth. |
 | `HOLD-MAX-SWITCHES` | 4 switches have already happened in this task | Each switch loses reasoning and cache; four is enough. |
-| `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends | Switching would cost more than it saves. |
+| `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends, taken as 10 more calls | Switching would cost more than it saves. With today's three models it never holds: every move down pays back within 3 calls. It is here for a pool whose prices are closer together. |
 
 ## Sub-tasks (level 2)
 

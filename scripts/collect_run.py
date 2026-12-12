@@ -11,7 +11,8 @@ layout, so make_results.py never reads them.
 Harbor's raw job directory (eval/jobs/, gitignored) keeps everything; this copies what the results
 need and nothing else. Local paths are replaced by <repo> and <home>. A run already collected is
 never replaced silently: --force is needed, and RERUNS.md in the split directory records why.
-For configuration best, the router's records are also copied to traces/<split>/<task>.jsonl.
+For configuration best, the router's records are also copied to traces/<split>/<task>.jsonl, with the task's
+outcome added to every decision: the router cannot know it, because the verifier runs after the session ends.
 """
 
 from __future__ import annotations
@@ -59,6 +60,19 @@ def copy_trial(job: Path, trial: Path, out: Path) -> None:
     for f in sorted((trial / "agent" / "copperline-traces" / "subtask-sessions").rglob("*.jsonl")):
         copy_text(f, out / "subtask-sessions" / f.name)
     (out / "SOURCE.txt").write_text(f"Harbor job {job.name}, trial {trial.name}, collected {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC\n")
+
+
+def with_outcome(records: str, outcome: dict) -> str:
+    """The same JSONL records, with the task's outcome on each one that describes a model call."""
+    out = []
+    for line in records.splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("kind") in ("decision", "observe"):
+            rec["outcome"] = outcome
+        out.append(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n")
+    return "".join(out)
 
 
 def finished_trials(job: Path) -> list[Path]:
@@ -111,11 +125,12 @@ def main() -> None:
 
         copy_trial(a.job, trial, out)
 
+        reward = ((res.get("verifier_result") or {}).get("rewards") or {}).get("reward")
         if a.config == "best":
             dst = a.traces / a.split / f"{task}.jsonl"
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text("".join(scrub(f.read_text()) for f in sorted((out / "copperline-traces").glob("*.jsonl"))))
-        reward = ((res.get("verifier_result") or {}).get("rewards") or {}).get("reward")
+            outcome = {"task": task, "passed": (reward or 0) >= 1, "reward": reward, "exception": (res.get("exception_info") or {}).get("exception_type")}
+            dst.write_text("".join(with_outcome(scrub(f.read_text()), outcome) for f in sorted((out / "copperline-traces").glob("*.jsonl"))))
         print(f"{task} {a.config}: reward {reward} -> {out}")
 
 

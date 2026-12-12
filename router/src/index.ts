@@ -303,8 +303,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		if (recent.length > 20) recent.shift();
 
 		if (firstPrompt === 0) firstPrompt = prompt;
-		// Two models count the same text differently (Opus about 1.4x Flint), so a difference across a switch is not growth.
-		if (s.prefixTokens > 0 && s.lastModel === id) s.lastDeltaTokens = Math.max(0, prompt - s.prefixTokens);
+		// Two models count the same text differently (Opus about 1.4x Flint), so a difference across a switch is not
+		// growth, and the old model's last growth says nothing about the new one's next call.
+		s.lastDeltaTokens = s.prefixTokens > 0 && s.lastModel === id ? Math.max(0, prompt - s.prefixTokens) : 0;
 		s.prefixTokens = prompt;
 		s.lastOutputTokens = u.output ?? s.lastOutputTokens;
 		s.lastModel = id;

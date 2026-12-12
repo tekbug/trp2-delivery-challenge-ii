@@ -41,21 +41,23 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 13. **The break-even figure leaves out the trip back.** The router prices moving down now. It does not price having
     to return to Opus later, which is the dearer half (DESIGN.md). What prevents a costly round trip is the rules
     (no step down before the change is tested), not the estimate.
-14. **Estimates guess the length of the reply** from the one before it. A call that writes far more than the last
+14. **`HOLD-NO-PAYBACK` cannot fire in this pool.** At these prices every move down pays back within 3 calls, and the
+    rule acts above 10. It is tested in code, and no run has exercised it.
+15. **Estimates guess the length of the reply** from the one before it. A call that writes far more than the last
     costs more than its estimate.
-15. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
+16. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
     explores the wrong files looks the same as one making progress until the fifth turn.
-16. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
+17. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
     RESULTS.md comes from the `rules` engine.
-17. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
+18. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
     not in Harbor's. RESULTS.md shows both.
 
 ## The models
 
-18. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
+19. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
     is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware.
-19. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
+20. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
     three.
-20. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
+21. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
     models. Against our earlier judge, Opus 5.5, it picked the same step on 4 of 6 calls. Its verdicts are an opinion,
     not a measurement.

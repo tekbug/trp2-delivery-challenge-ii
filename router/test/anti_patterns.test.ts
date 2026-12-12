@@ -328,15 +328,17 @@ test("estimates: the first call is not padded, and a switch's tokenizer differen
 	const messages = [{ role: "user", content: "x".repeat(8_000) }];
 	const cheap = await h.call({ reason: "user", messages });
 	h.answer(cheap, "toolUse", 1, 2_000);
+	await h.call({ reason: "continuation" });
+	h.answer(cheap, "toolUse", 1, 6_000); // a big read: 4,000 new tokens that the new model's next call will not repeat
 	h.tool("edit", { path: "a.py", edits: [{ oldText: "a", newText: "b" }] });
 	const strongest = await h.call({ reason: "continuation" });
 	assert.notEqual(strongest, cheap);
 	h.answer(strongest, "toolUse", 1, 9_000); // the same history, counted by another tokenizer
 	await h.call({ reason: "continuation" });
 	h.answer(strongest, "stop", 0, 9_400);
-	const [first, , third] = h.records().filter((r) => r.kind === "decision");
+	const [first, , , third] = h.records().filter((r) => r.kind === "decision");
 	assert.ok(first.estimate.chosen.tokens.uncached < 2_100, `padded: ${first.estimate.chosen.tokens.uncached}`);
-	assert.equal(third.estimate.chosen.tokens.uncached, 300); // the last reply, not 7,000
+	assert.equal(third.estimate.chosen.tokens.uncached, 300); // the last reply: not 3,000, not the 4,000 before the switch
 });
 
 test("a provider without a key is left out of the pool", async () => {
