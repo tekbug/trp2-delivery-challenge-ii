@@ -62,12 +62,15 @@ for (const { file, rec } of picked) {
 	const a = rec.actual;
 	console.log(`${file}`);
 	console.log(`  ${explain(rec)}`);
-	console.log(
-		`  Signals: phase ${f.phase ?? "?"}, tier ${f.currentTier}, cache ${f.cache} (${f.prefixTokens} prefix tokens), ${f.turnsWithoutProgress} turns without progress, ` +
-			`${f.failingTestRunsInARow} failing test runs and ${f.failedCommandsInARow} failed commands in a row, ${f.maxSameRegionEdits} edits to one region, ` +
-			`${f.switches} switches so far${f.pathsTouched?.length ? `, paths: ${f.pathsTouched.slice(0, 5).join(", ")}` : ""}.`,
-	);
-	console.log(`  Engine ${rec.engine?.name ?? "?"} advised tier ${rec.engine?.advice?.tier} at effort ${rec.engine?.advice?.effort} (confidence ${rec.engine?.advice?.confidence}); policy ${rec.policy?.version} fired ${(rec.policy?.fired ?? []).join(", ") || "nothing"}${rec.policy?.unmet?.length ? `, unmet ${rec.policy.unmet.join(", ")}` : ""}.`);
+	if (!rec.features) console.log("  No signals and no engine advice: this call did not go through the policy.");
+	else {
+		console.log(
+			`  Signals: phase ${f.phase ?? "?"}, tier ${f.currentTier}, cache ${f.cache} (${f.prefixTokens} prefix tokens), ${f.turnsWithoutProgress} turns without progress, ` +
+				`${f.failingTestRunsInARow} failing test runs and ${f.failedCommandsInARow} failed commands in a row, ${f.maxSameRegionEdits} edits to one region, ` +
+				`${f.switches} switches so far${f.pathsTouched?.length ? `, paths: ${f.pathsTouched.slice(0, 5).join(", ")}` : ""}.`,
+		);
+		console.log(`  Engine ${rec.engine?.name ?? "?"} advised tier ${rec.engine?.advice?.tier} at effort ${rec.engine?.advice?.effort} (confidence ${rec.engine?.advice?.confidence}); policy ${rec.policy?.version} fired ${(rec.policy?.fired ?? []).join(", ") || "nothing"}${rec.policy?.unmet?.length ? `, unmet ${rec.policy.unmet.join(", ")}` : ""}.`);
+	}
 	if (a)
 		console.log(
 			`  Actual: ${a.model}, $${(a.usd ?? 0).toFixed(4)}, ${a.cacheRead} cached + ${(a.input ?? 0) + (a.cacheWrite ?? 0)} uncached prompt tokens, ${a.output} output, ${a.latency_s ?? "?"}s (stop: ${a.stop}).`,

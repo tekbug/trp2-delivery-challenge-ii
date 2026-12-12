@@ -37,9 +37,14 @@ expected output. Prices come from `prices.json`.
 
 `P` is the last prompt the provider reported. `n` is counted: the last reply plus the tool results since. For a switch,
 the old model's thinking is taken out, because Pi drops it, and the rest is recounted: Opus counts about 1.8 tokens for
-Flint's 1. Replayed on our tuning runs, the prompt size is then off by 3% on a switch (median of 6; it was 16%). `o` is
-a guess, the length of the last reply, and is now the main source of error. Each record keeps the stay estimate, the
-chosen estimate, the provider's reported usage and the drift between them.
+Flint's 1. `o` is a guess: the length of the last reply. Each record keeps the stay estimate, the chosen estimate, the
+provider's reported usage and the drift between them.
+
+**Estimates against the bill,** on the held-out runs (`RESULTS.md` lists every switch): the prompt size was off by 3% on
+a switch (median of 5) and 0.3% on other calls (59). In dollars the five priced switches were billed between 28% less and
+21% more than estimated, for two reasons. The reply length is a guess. And Anthropic often still held about 2,300 tokens
+of Pi's system prompt from another run, which a cold estimate does not expect. With neither, it is close: after a
+20-minute test run let copier's cache expire, the next call was estimated at $0.0858 and billed $0.0853.
 
 **When a switch pays,** from that code, with 800 new and 400 output tokens a call:
 

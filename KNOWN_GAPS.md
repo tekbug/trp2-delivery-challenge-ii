@@ -17,7 +17,7 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
    gives the pass rate without it.
 4. **`HELDOUT.md` was reformatted.** The introduction and links were changed after the list was first committed. The
    five ids and their order were not. The list as we received it is in commit `5e30792`.
-5. **Runs overlapped.** Up to three trials ran at once on one laptop, on emulated `amd64` images. This makes
+5. **Runs overlapped.** Up to four trials ran at once on one laptop, on emulated `amd64` images. This makes
    wall-clock times longer and noisier than they would be alone. It also lets one run read a prompt cache that
    another paid for, which RESULTS.md measures ("Cache left by other runs").
 6. **We changed the environment.** While the agent works, its container reaches only the model APIs, because Flint
@@ -35,9 +35,12 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 10. **Thinking level `high` was never tried as a baseline.** A and Best both run at Pi's default, `medium`.
 11. **The cost ceiling does not stop a sub-task that has started.** A sub-task is limited by turns and time, not by
     dollars. Code under `payments/` or `auth/` also stays on Opus past the ceiling, by design.
-12. **The payments and auth floors were not exercised by a real task** unless RESULTS.md says otherwise. They are
-    covered by unit tests. The floor reads paths from Pi's tools and from shell commands; a path written in a way the
-    shell parser does not recognise would be missed.
+12. **Half the policy has never been needed in a scored run.** Best's eight runs (five held-out, three tuning) used
+    these rules: `UP-EXPLORED-ENOUGH`, `UP-FAILING-TESTS`, `UP-NO-PROGRESS`, `UP-EFFORT`, `DOWN-EFFORT`,
+    `FLOOR-WORK-PHASE`, `HOLD-MID-TOOL-SEQUENCE` and `RETRY-UP-TIER`. Every other rule, the payments and auth floors
+    included, is covered by unit tests only. **The router never moved work down to a cheaper model,** and Haiku served
+    3 calls out of 94. The step-down rules are tested code, not a result. The path floors read Pi's tools and shell
+    commands; a path written in a way the shell parser does not recognise would be missed.
 13. **The break-even figure leaves out the trip back.** The router prices moving down now. It does not price having
     to return to Opus later, which is the dearer half (DESIGN.md). What prevents a costly round trip is the rules
     (no step down before the change is tested), not the estimate.
@@ -48,19 +51,33 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
     in tuning, and Haiku's is assumed to be the same.
 16. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
     explores the wrong files looks the same as one making progress until the fifth turn.
-17. **"Verified" means a test command passed after the last edit.** It does not mean the right tests were run. An agent
-    that runs one narrow test can reach it too early.
+17. **"Verified" is often wrong.** The router calls a change tested when a test command after the last edit shows no
+    failure. A command that could not start the test runner shows none either, and 9 of the 13 "passes" in Best's
+    runs were of that kind (`scripts/verified_check.ts`; FAILURES.md, F1). When that happens
+    `FLOOR-WORK-PHASE` lets go, and only a warm cache keeps the work on Opus. Found after the policy was frozen, so it
+    is not fixed. Even a real pass does not mean the right tests were run.
 18. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
     RESULTS.md comes from the `rules` engine.
-19. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
+19. **The router's code changed after the held-out runs, its routing did not.** Two additions to the decision record:
+    a retry after a failed call (`RETRY-UP-TIER`) now carries a price estimate, and `FLOOR-UNMET` is now recorded
+    when the strongest model is not available (it never was before, whatever POLICY.md said). Every held-out decision
+    replays to the same model, effort and rules (`router/test/replay.test.ts`), and the policy is still v1.0.0. The
+    runs themselves used commit 454c523, so the one retry among them (ytmusicapi, call 2, $0.0007) has no estimate.
+20. **Pi keeps the cache warm for A and not for Best.** In long test runs Pi re-reads the prompt so Anthropic's cache does
+    not expire, but only for a session whose model declares a cache lifetime, and `router/auto` declares none. A routed
+    session can therefore pay to write its prompt again where A would not, as Best did on copier ($0.085). The live `/route receipt` also cannot see
+    Pi's warming requests in a pinned session. RESULTS.md counts them (FAILURES.md, F9 and F10).
+21. **Tests that failed before the change look like new trouble.** Two runs with the same old failures raise Opus to high
+    effort (`UP-EFFORT`), although nothing is wrong with the change (FAILURES.md, F7).
+22. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
     not in Harbor's. RESULTS.md shows both.
 
 ## The models
 
-20. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
+23. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
     is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware.
-21. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
+24. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
     three.
-22. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
+25. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
     models. Against our earlier judge, Opus 5.5, it picked the same step on 4 of 6 calls. Its verdicts are an opinion,
     not a measurement.

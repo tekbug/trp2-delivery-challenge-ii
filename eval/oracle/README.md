@@ -4,17 +4,17 @@ Harbor's `oracle` agent applies each task's reference fix and runs the verifier,
 (`eval/harbor/run.sh oracle <task> <job>`). A task the oracle fails here cannot be passed by any
 configuration on this machine, so its result says nothing about routing.
 
-| Task | Oracle | Oracle: target tests passed | A | A: target tests passed |
+| Task | Oracle | Oracle: target tests passed | A (Opus 5.5) | A: target tests passed |
 |---|---|---|---|---|
 | copier-org__copier-2646 | pass | 1/1 | pass | 1/1 |
-| nesquena__hermes-webui-330_interface | pass | 4/4 | fail | 1/4 |
+| nesquena__hermes-webui-330_interface | pass | 4/4 | fail | 4/4, but broke 2 of the 4 older tests |
 | olofk__fusesoc-776_interface | pass | 1/1 | pass | 1/1 |
-| pyinfra-dev__pyinfra-1679_interface | pass | 3/3 | fail | 2/3 |
+| pyinfra-dev__pyinfra-1679_interface | pass | 3/3 | fail | 1/3 |
 | sigma67__ytmusicapi-909_interface | **fail** | 22/25 | fail | 22/25 |
 
 `sigma67__ytmusicapi-909_interface` fails with the reference fix. Its three failing target tests call
 the live YouTube Music service, and the responses lack the page content the tests read
-(`KeyError: 'contents'`). The same three tests fail for A, with the same errors. On this machine the
+(`KeyError: 'contents'`). The same three tests, and no others, fail for A and for Best. On this machine the
 task is unpassable for A, B and Best alike.
 
 The tuning task `zauberzeug__nicegui-5858` fails with its reference fix too: `test_init` times out in the browser

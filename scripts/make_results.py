@@ -200,6 +200,20 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
             extra = ["n/a", "n/a"]
         L.append(f"| {t} | " + " | ".join(cells + extra) + " |")
 
+    # the verifier's own test counts: how far from passing a failed run was
+    def tests(report: Path) -> str:
+        if not report.exists():
+            return "no report"
+        r = json.loads(report.read_text())
+        ok = lambda g: f"{sum(v == 'PASSED' for v in r[g].values())} of {len(r[g])}"
+        return f"{ok('fail_to_pass')}; {ok('pass_to_pass')}"
+    L += ["", "Hidden tests passed: the tests the fix must make pass; the tests that passed before and must still pass. "
+          "A task passes only when every one does.", "",
+          "| Task | Reference fix | A | B | Best |", "|---|---|---|---|---|"]
+    for t in tasks:
+        L.append(f"| {t} | {tests(ROOT / 'eval' / 'oracle' / split / t / 'report.json')} | "
+                 + " | ".join(tests(by[(t, c)].dir / "verifier" / "report.json") if (t, c) in by else "**missing**" for c in CONFIGS) + " |")
+
     # where Best did worse than A (fixed section: always present, even when empty)
     worse = []
     for t in tasks:
