@@ -144,7 +144,7 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
                 cells.append("**missing**")
                 continue
             tt = r.totals()
-            mark = ("pass (looked up the fix)" if r.looked_up else "pass") if r.passed else ("infra fail" if r.exception else ("fail (not passable here)" if t in unpassable else "fail"))
+            mark = ("pass (looked up the fix)" if r.looked_up else "pass") if r.passed else ("fail (not passable here)" if t in unpassable else "fail (out of time)" if (r.exception or "").startswith("AgentTimeoutError") else "infra fail" if r.exception else "fail")
             cells.append(f"{mark}, {money(tt['usd'])}, {tt['calls']} calls")
         b = by.get((t, "best"))
         if b:
@@ -165,10 +165,12 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
             worse.append(f"- {t}: A passed, Best failed{' (' + b.exception + ')' if b.exception else ''}.")
         elif b.totals()["usd"] > a.totals()["usd"]:
             worse.append(f"- {t}: Best cost more than A ({money(b.totals()['usd'])} vs {money(a.totals()['usd'])}).")
+        if a.agent_seconds and b.agent_seconds and b.agent_seconds > a.agent_seconds:
+            worse.append(f"- {t}: Best took longer than A ({secs(b.agent_seconds)} vs {secs(a.agent_seconds)}).")
     unpaired = [t for t in tasks if (t, "A") not in by or (t, "best") not in by]
     if unpaired:  # never say "no task" about tasks that have no pair to compare
         worse.append(f"- Not compared, A or Best has no run: {', '.join(unpaired)}.")
-    L += ["", f"### Where Best did worse than A ({split})", ""] + (worse or ["- No task: Best passed every task A passed, at no more than A's cost."])
+    L += ["", f"### Where Best did worse than A ({split})", ""] + (worse or ["- No task: Best passed every task A passed, at no more than A's cost, and no slower."])
 
     # D4 (planning/PAPER-NOTES.md): split each Best run into the two places it can lose to A.
     # Routing: calls a cheaper model made, and what the switch audit's judge said about them, when an

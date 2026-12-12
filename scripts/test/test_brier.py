@@ -32,6 +32,15 @@ class Detectors(unittest.TestCase):
     def test_local_overflow_is_found(self):
         self.assertEqual(brier.d5_local_overflow([load_run(EXP / "block3-B-local-joke2k__faker-2309", "x")])[0], 1)
 
+    def test_a_missed_switch_counts_only_when_prices_caused_it(self):
+        run = load_run(ROOT / "runs" / "tuning" / "zauberzeug__nicegui-5858" / "best", "tuning")
+        o, ev = brier.d2_switch_estimate([run])
+        self.assertEqual(o, 0)
+        self.assertIn("1 off by more than 50%", ev[0])
+        switch = next(r for r in run.records if (r.get("decision") or {}).get("switched"))
+        switch["actual"]["usd"] *= 2  # the provider charges twice what our table says
+        self.assertEqual(brier.d2_switch_estimate([run])[0], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

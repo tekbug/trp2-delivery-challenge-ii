@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runlib import ROOT, Run, load_run, load_runs, rel  # noqa: E402
+from runlib import ROOT, Run, cost_split, load_run, load_runs, rel  # noqa: E402
 
 
 def predictions() -> list[dict]:
@@ -91,7 +91,9 @@ def d1_floor(runs: list[Run]) -> tuple[int, list[str]]:
 
 
 def d2_switch_estimate(runs: list[Run]) -> tuple[int, list[str]]:
-    ev, n = [], 0
+    """The condition needs a miss over 50% that is *caused by* the price table. Pricing the tokens the provider
+    reported with that table separates the causes: if it reproduces the bill, the tokens were misjudged, not the prices."""
+    ev, other, n = [], [], 0
     for r in runs:
         for rec in r.records:
             d, est, act = rec.get("decision") or {}, (rec.get("estimate") or {}).get("chosen"), rec.get("actual")
@@ -99,8 +101,15 @@ def d2_switch_estimate(runs: list[Run]) -> tuple[int, list[str]]:
                 continue
             n += 1
             if est.get("usd") and abs(act.get("usd", 0) - est["usd"]) / est["usd"] > 0.5:
-                ev.append(evidence(r, f"call {rec.get('call')} switch to {d.get('model')}: estimated ${est['usd']:.4f}, actual ${act.get('usd', 0):.4f}"))
-    return int(bool(ev)), ev or [f"{n} switch calls with a dollar estimate; none off by more than 50%"]
+                usd = act.get("usd", 0)
+                miss = f"call {rec.get('call')} switch to {d.get('model')}: estimated ${est['usd']:.4f}, actual ${usd:.4f}"
+                split = cost_split({**act, "model": d.get("model")})
+                priced = sum(split.values()) if split else None
+                if priced is not None and abs(usd - priced) <= 0.01 * max(usd, 1e-9):
+                    other.append(evidence(r, f"{miss}. The price table reproduces the bill, so the miss is in the token count, not the prices"))
+                else:
+                    ev.append(evidence(r, f"{miss}. The price table gives {priced} for the reported tokens"))
+    return int(bool(ev)), ev or [f"{n} switch calls with a dollar estimate; {len(other)} off by more than 50%, none because of prices"] + other
 
 
 def d3_compaction_spend(runs: list[Run]) -> tuple[int, list[str]]:
