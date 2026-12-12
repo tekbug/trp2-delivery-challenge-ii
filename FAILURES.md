@@ -80,5 +80,5 @@ count a pass only when the output shows a passing test, and to treat anything el
 | Flint downloaded the real fixes from GitHub and PyPI (`EXPERIMENTS.md`, E6) | Blocked upstream for A, B and Best |
 | fusesoc's test suite runs `svn`, which retries for ever behind that block | `svn` fails at once, for all three configurations |
 | An agent printed its environment, and an API key with it (B on ytmusicapi, call 41). The key then went to Flint's provider with the rest of the conversation | `scripts/collect_run.py` now replaces credentials with `[REDACTED]`, and this run file is redacted. Nothing in the router or the adapter prevents it (`KNOWN_GAPS.md`, 23) |
-| B ran out of its 50 minutes | It counts as a fail, "out of time" in `RESULTS.md` |
+| B ran out of its 50 minutes on four tasks of five | The hidden tests still decide: fusesoc passed, because the fix was already written. The other three are fails, "out of time" in `RESULTS.md` |
 | ytmusicapi cannot pass on this machine, even with the project's own fix (`eval/oracle/`) | It stays in every table, marked |

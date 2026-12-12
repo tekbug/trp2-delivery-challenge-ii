@@ -1,0 +1,43 @@
+{
+  "trial": "copier-org__copier-2646__RJNFe6p",
+  "task": "swe-rebench/copier-org__copier-2646",
+  "model": "recursive/flint-v1.1:free",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.628966,
+    "agent_setup": 9.672916,
+    "agent": 2653.678223,
+    "verifier": 24.600992
+  },
+  "harbor_tokens": {
+    "input": 2649382,
+    "cached": 2494592,
+    "output": 27658,
+    "usd": null
+  },
+  "router": {
+    "calls": 101,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 101,
+        "input": 154790,
+        "cacheRead": 2494592,
+        "cacheWrite": 0,
+        "output": 27658,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 2649382,
+    "cached_tokens": 2494592,
+    "cache_hit_rate": 0.9415750541069577,
+    "output_tokens": 27658,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

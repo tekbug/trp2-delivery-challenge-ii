@@ -82,7 +82,9 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 ## The models
 
 24. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
-    is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware.
+    is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware. B hit the
+    50-minute limit on four tasks of five, and we did not try a longer one. Its $0 is the free tier's price: we did not
+    measure what Flint costs to run.
 25. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
     three.
 26. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper

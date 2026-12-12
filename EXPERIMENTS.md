@@ -373,7 +373,7 @@ One run per task and version, upstream blocked, `max_turns=100`. A is pinned to 
   the browser on this emulated machine, and fails with the project's own fix too (`eval/oracle/tuning/`). Best passed
   the other four tests.
 - B on nicegui (Flint alone) made 92 calls, hit the 3,000 s limit and failed.
-- **Haiku served no call in these runs.** Every task was finished by Opus while its cache was still warm.
+- **Haiku served no call in these tuning runs.** Every task was finished by Opus while its cache was still warm.
 
 **Estimates.** On nicegui the v0.8.0 switch was estimated at $0.040 and cost $0.078. The router was guessing how much
 text the next prompt would add, although it had just seen the tool output. It now counts it, takes out the thinking Pi
