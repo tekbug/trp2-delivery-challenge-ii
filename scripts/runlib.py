@@ -139,6 +139,23 @@ class Run:
         return [e["message"] for e in self.session if e.get("type") == "message" and (e.get("message") or {}).get("role") == "assistant"]
 
 
+PRICES = json.loads((ROOT / "router" / "prices.json").read_text())["models"]
+
+
+def cost_split(call: dict) -> dict | None:
+    """A call's dollars at list price, split into cached input, uncached input (cache writes included) and output."""
+    p = PRICES.get(call.get("model") or "")
+    if not p:
+        return None
+    t = {k: call.get(k) or 0 for k in ("input", "cacheRead", "cacheWrite", "output")}
+    step = p.get("long_context")
+    k = step["multiplier"] if step and t["input"] + t["cacheRead"] + t["cacheWrite"] > step["above_tokens"] else 1
+    usd = p["usd"]
+    return {"cached": k * t["cacheRead"] * usd["cacheRead"] / 1e6,
+            "uncached": k * (t["input"] * usd["input"] + t["cacheWrite"] * usd["cacheWrite"]) / 1e6,
+            "output": k * t["output"] * usd["output"] / 1e6}
+
+
 def load_run(d: Path, split: str) -> Run:
     records: list[dict] = []
     for f in sorted((d / "copperline-traces").glob("*.jsonl")):
