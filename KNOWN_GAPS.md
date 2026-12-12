@@ -74,7 +74,6 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
     effort (`UP-EFFORT`), although nothing is wrong with the change (FAILURES.md, F7).
 22. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
     not in Harbor's. RESULTS.md shows both.
-
 23. **A secret the agent prints goes to whichever provider serves the next call.** Pi needs the provider keys in its
     environment, and any command the agent runs can read them. One run printed them (FAILURES.md). Routing makes this
     worse than a single model would, because the text can reach more than one company. The router does not filter it.
