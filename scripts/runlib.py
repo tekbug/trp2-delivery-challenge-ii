@@ -93,6 +93,15 @@ class Run:
                 out.append({**r["usage"], "kind": "compaction", "call": r.get("call"), "record": r, "subtask": sub})
         return out
 
+    def warming(self) -> list[dict]:
+        """Requests Pi itself sends to keep Anthropic's cache alive during a long tool run ("cache_warm" usage
+        entries in the session). The router's hooks never see them, but they are billed. They are not calls the
+        agent made, so they count in the dollars only, not in calls, tokens, latency or the cache hit rate."""
+        return [{**{k: (e.get("usage") or {}).get(k) or 0 for k in ("input", "cacheRead", "cacheWrite", "output")},
+                 "usd": ((e.get("usage") or {}).get("cost") or {}).get("total") or 0.0,
+                 "model": f"{e.get('provider')}/{e.get('model')}"}
+                for e in self.session if e.get("type") == "usage"]
+
     def totals(self) -> dict:
         t = {"calls": 0, "input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0, "usd": 0.0, "per_model": {},
              "subtask_calls": 0, "subtask_prompt": 0, "subtask_output": 0, "subtask_usd": 0.0}
@@ -110,6 +119,12 @@ class Run:
                 pm[k] += c.get(k) or 0
             t["usd"] += c.get("usd") or 0.0
             pm["usd"] += c.get("usd") or 0.0
+        w = self.warming()
+        t["warming"] = {"requests": len(w), "usd": sum(x["usd"] for x in w)}
+        t["usd"] += t["warming"]["usd"]
+        for x in w:
+            if x["model"] in t["per_model"]:
+                t["per_model"][x["model"]]["usd"] += x["usd"]
         prompt = t["input"] + t["cacheRead"] + t["cacheWrite"]
         t["prompt"] = prompt
         t["cache_hit_rate"] = t["cacheRead"] / prompt if prompt else None

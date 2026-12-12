@@ -29,6 +29,17 @@ class CostSplit(unittest.TestCase):
         self.assertAlmostEqual(fusesoc["usd"], 1310 * (2.5 - 0.1) / 1e6)
         self.assertEqual(load_run(base / "copier-org__copier-2646", "heldout").borrowed_cache()["tokens"], 0)
 
+    def test_pis_cache_warming_is_in_the_dollars_and_nowhere_else(self):
+        run = load_run(ROOT / "runs" / "tuning" / "joke2k__faker-2309" / "A", "tuning")
+        before = run.totals()
+        self.assertEqual(before["warming"], {"requests": 0, "usd": 0})
+        run.session.append({"type": "usage", "kind": "cache_warm", "provider": "anthropic", "model": "claude-opus-5-5",
+                            "usage": {"input": 2, "output": 1, "cacheRead": 26162, "cacheWrite": 0, "cost": {"total": 0.0052604}}})
+        after = run.totals()
+        self.assertAlmostEqual(after["usd"] - before["usd"], 0.0052604)
+        self.assertAlmostEqual(sum(cost_split(run.warming()[0]).values()), 0.0052604)
+        self.assertEqual([after[k] for k in ("calls", "prompt", "cacheRead", "output")], [before[k] for k in ("calls", "prompt", "cacheRead", "output")])
+
 
 if __name__ == "__main__":
     unittest.main()

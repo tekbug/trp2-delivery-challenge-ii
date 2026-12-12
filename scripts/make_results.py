@@ -107,7 +107,7 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     for c in CONFIGS:
         rs = [by[(t, c)] for t in tasks if (t, c) in by]
         calls = [x for r in rs for x in r.calls()]
-        parts = [s for s in (cost_split(x) for x in calls) if s]
+        parts = [s for s in (cost_split(x) for x in calls + [w for r in rs for w in r.warming()]) if s]
         k = sum(r.passed for r in rs)
         split_usd = [sum(s[part] for s in parts) for part in ("cached", "uncached", "output")]
         usd = sum(x.get("usd") or 0 for x in calls)
@@ -249,6 +249,16 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
         b = [r.borrowed_cache() for r in rs]
         saved = sum(x["usd"] for x in b)
         L.append(f"| {c} | {sum(1 for x in b if x['tokens'])} of {len(rs)} | {sum(x['tokens'] for x in b):,} | {money(saved)} | {money(summary[c]['usd'] + saved)} |")
+
+    # requests Pi sends on its own, which the router never sees
+    L += ["", f"### Cache warming by Pi ({split})", "",
+          "During a long test run Pi 1.8.0 re-reads the prompt every few minutes to keep Anthropic's cache alive, when that should save at least "
+          "$0.05. It does so only when the session's own model declares a cache lifetime, so a routed session (`router/auto`) gets none. "
+          "These requests reach none of the router's hooks. Their cost, from Pi's session file, is in every dollar figure above.", "",
+          "| Configuration | Runs with warming | Requests | Cost |", "|---|---|---|---|"]
+    for c in CONFIGS:
+        ws = [w for t in tasks if (t, c) in by and (w := by[(t, c)].totals()["warming"])["requests"]]
+        L.append(f"| {c} | {len(ws)} of {sum(1 for t in tasks if (t, c) in by)} | {sum(w['requests'] for w in ws)} | {money(sum(w['usd'] for w in ws))} |")
 
     # infrastructure failures, and Harbor's totals beside ours
     infra = [f"- {r.task} x {r.config}: {r.exception}" + (" (the verifier still ran, and passed)" if r.passed else "") for t in tasks for c in CONFIGS if (r := by.get((t, c))) and r.exception]

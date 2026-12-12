@@ -65,6 +65,15 @@ def main() -> None:
             if p == "openrouter" and str(u.get("model", "")).endswith(":free"):
                 free_per_day[str(r.get("ts", ""))[:10]] += 1
 
+    # Pi's own cache-warming requests: billed, but in the session file only
+    for f in sorted((ROOT / "eval" / "jobs").glob("*/*/agent/pi/sessions/**/*.jsonl")):
+        for r in read_jsonl(f):
+            if r.get("type") == "usage" and (f.name, r.get("id")) not in seen:
+                seen.add((f.name, r.get("id")))
+                cost = ((r.get("usage") or {}).get("cost") or {}).get("total") or 0.0
+                usd[provider(f"{r.get('provider')}/")] += cost
+                per_source[f"job {f.parts[f.parts.index('jobs') + 1]}"] += cost
+
     for d in sorted((ROOT / "eval" / "audit" / "out").glob("*")):
         for name in ("replays.jsonl", "judgments.jsonl"):
             for r in read_jsonl(d / name):
