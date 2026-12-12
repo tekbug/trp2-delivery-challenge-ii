@@ -103,8 +103,13 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		return { ok: window === null || need <= window, need, window };
 	}
 
+	/** Pi knows the model and has a key for its provider. `find` alone returns models without one. */
+	const usable = (ctx: ExtensionContext, id: string) => {
+		const m = find(ctx, id);
+		return m !== undefined && ctx.modelRegistry.hasConfiguredAuth(m);
+	};
 	/** Policy models with credentials, strongest first. */
-	const withCredentials = (ctx: ExtensionContext) => [...policy.models].filter((m) => find(ctx, m.id)).sort((a, b) => b.tier - a.tier);
+	const withCredentials = (ctx: ExtensionContext) => [...policy.models].filter((m) => usable(ctx, m.id)).sort((a, b) => b.tier - a.tier);
 
 	/** Lent to the engine for one call: a classifier it may ask, bounded by a timeout. Never throws. */
 	function engineContext(ctx: ExtensionContext, signal?: AbortSignal): EngineContext {

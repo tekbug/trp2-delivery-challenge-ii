@@ -99,7 +99,7 @@ const split = (id: string) => [id.slice(0, id.indexOf("/")), id.slice(id.indexOf
 
 const TASK = "Fix the CLI so -i takes one module per flag.";
 
-function harness(opts: { windows?: Record<string, number>; sessionModel?: { provider: string; id: string }; task?: string } = {}) {
+function harness(opts: { noKey?: string[]; windows?: Record<string, number>; sessionModel?: { provider: string; id: string }; task?: string } = {}) {
 	const traceDir = mkdtempSync(join(tmpdir(), "router-test-"));
 	process.env.ROUTER_PI_SCRIPT = here("fixtures/fake-pi.mjs");
 	process.env.FAKE_PI_OUT = join(traceDir, "fake-pi-input.json");
@@ -123,7 +123,7 @@ function harness(opts: { windows?: Record<string, number>; sessionModel?: { prov
 	);
 	const ctx = {
 		model: opts.sessionModel ?? { provider: "router", id: "auto" },
-		modelRegistry: { find: (p: string, id: string) => registry.get(`${p}/${id}`), findOfType: () => undefined },
+		modelRegistry: { find: (p: string, id: string) => registry.get(`${p}/${id}`), findOfType: () => undefined, hasConfiguredAuth: (m: Rec) => !opts.noKey?.includes(m.provider) },
 		sessionManager: {
 			getSessionId: () => "t-session",
 			getBranch: () => [{ type: "message", message: { role: "user", content: [{ type: "text", text: opts.task ?? TASK }] } }],
@@ -337,4 +337,11 @@ test("estimates: the first call is not padded, and a switch's tokenizer differen
 	const [first, , third] = h.records().filter((r) => r.kind === "decision");
 	assert.ok(first.estimate.chosen.tokens.uncached < 2_100, `padded: ${first.estimate.chosen.tokens.uncached}`);
 	assert.equal(third.estimate.chosen.tokens.uncached, 300); // the last reply, not 7,000
+});
+
+test("a provider without a key is left out of the pool", async () => {
+	const free = policy.models.find((m) => m.tier === 0)!.id;
+	const middle = policy.models.find((m) => m.tier === 1)!.id;
+	assert.equal(await harness().call({ reason: "user" }), free);
+	assert.equal(await harness({ noKey: [split(free)[0]] }).call({ reason: "user" }), middle);
 });
