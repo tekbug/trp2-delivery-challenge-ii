@@ -4,6 +4,7 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
+# v1.0.0 is frozen: the rules of v0.8.0, unchanged, set after tuning and before the first held-out run of Best.
 # v0.8.0 ends exploring after 5 turns, not 8: in all three tuning tasks the cheap model had read every file that
 # was later edited by its fifth turn, and the later turns only made the prompt larger (EXPERIMENTS.md, E7).
 # v0.7.0 lets a verified task step down mid-run once the cache is cold (HOLD-MID-TOOL-SEQUENCE used to block
@@ -13,8 +14,7 @@
 # (LIMIT-COST-CEILING, UP-SLOW-CALLS).
 # v0.5.0 added level-2 routing: SUBTASK-EARLY-STOP hands the task to the strongest model in a fresh
 # context with a written spec. v0.4.0 made every hold one-way (it never blocks a move to a stronger model).
-# v1.0.0 is frozen after tuning, before the held-out runs. A floor that no allowed model can meet is
-# recorded as unmet (FLOOR-UNMET) rather than silently ignored.
+# A floor that no allowed model can meet is recorded as unmet (FLOOR-UNMET) rather than silently ignored.
 #
 # The idea in one paragraph: when the router changes model, the new model does not see the old
 # model's reasoning. It sees the task, the commands that were run and their output, and whatever
@@ -22,7 +22,7 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.8.0
+version: 1.0.0
 effective: 2026-12-12
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.

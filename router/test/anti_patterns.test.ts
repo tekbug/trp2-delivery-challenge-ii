@@ -341,6 +341,24 @@ test("estimates: the first call is not padded, and a switch's tokenizer differen
 	assert.equal(third.estimate.chosen.tokens.uncached, 300); // the last reply: not 3,000, not the 4,000 before the switch
 });
 
+test("estimates count what the next prompt will hold: the last reply, the tool results, and on a switch no foreign thinking", async () => {
+	const h = harness();
+	const flint = policy.models.find((m) => m.tier === 0)!.id;
+	await h.call({ reason: "user", messages: [{ role: "user", content: "x".repeat(8_000) }] });
+	for (let turn = 1; turn <= 5; turn++) {
+		h.answer(flint, "toolUse", 1, 2_000 * turn);
+		h.tool("read", { path: `f${turn}.py` }, false, "y".repeat(3_600)); // 1,000 of Flint's tokens
+		await h.call({ reason: "continuation" });
+	}
+	const d = h.records().filter((r) => r.kind === "decision");
+	h.answer(policy.models.at(-1)!.id, "stop", 0, 20_000);
+	const last = h.records().filter((r) => r.kind === "decision").at(-1)!;
+	assert.deepEqual(d[1].estimate.chosen.tokens, { cached: 2_000, uncached: 300 + 1_000, output: 300 });
+	assert.deepEqual(last.policy.fired, ["UP-EXPLORED-ENOUGH"]);
+	assert.equal(last.estimate.stay.tokens.uncached, 1_300);
+	assert.equal(last.estimate.chosen.tokens.uncached, Math.round((10_000 + 1_300) * 1.8)); // Opus counts 1.8 for Flint's 1
+});
+
 test("a provider without a key is left out of the pool", async () => {
 	const free = policy.models.find((m) => m.tier === 0)!.id;
 	const middle = policy.models.find((m) => m.tier === 1)!.id;

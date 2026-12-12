@@ -35,9 +35,11 @@ expected output. Prices come from `prices.json`.
 - **Cold** (any switch, or an expired cache): `(P + n) × cache write + o × output`
 - Haiku 5.5's prices are multiplied by five when the prompt passes 100,000 tokens.
 
-`P` is the last prompt the provider reported. `n` and `o` are guessed from the last call, and are the main source of
-error: a call that writes far more than the one before it costs more than its estimate. Each record keeps the stay
-estimate, the chosen estimate, the provider's reported usage and the drift between them.
+`P` is the last prompt the provider reported. `n` is counted: the last reply plus the tool results since. For a switch,
+the old model's thinking is taken out, because Pi drops it, and the rest is recounted: Opus counts about 1.8 tokens for
+Flint's 1. Replayed on our tuning runs, the prompt size is then off by 3% on a switch (median of 6; it was 16%). `o` is
+a guess, the length of the last reply, and is now the main source of error. Each record keeps the stay estimate, the
+chosen estimate, the provider's reported usage and the drift between them.
 
 **When a switch pays,** from that code, with 800 new and 400 output tokens a call:
 

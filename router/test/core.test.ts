@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { breakEvenCalls, estimateCall, isWarm, type PriceTable } from "../src/cost.ts";
+import { breakEvenCalls, estimateCall, isWarm, loadPrices, newTokens, promptAfterSwitch, type PriceTable } from "../src/cost.ts";
 import type { Advice, Features } from "../src/engines/types.ts";
 import { applyPolicy, globToRegExp, loadPolicy } from "../src/policy.ts";
 import { newState } from "../src/state.ts";
@@ -40,6 +40,16 @@ test("switch pays back only over later calls", () => {
 	const swNow = estimateCall("x/fifth", false, 60_000, n, 0, prices);
 	const be = breakEvenCalls(stayNow, swNow, estimateCall("x/frontier", true, 62_000, n, 0, prices), estimateCall("x/fifth", true, 62_000, n, 0, prices));
 	assert.ok(be > 1 && Number.isFinite(be), `break-even ${be}`);
+});
+
+test("a switch leaves out the old model's thinking and recounts the rest; the same tokenizer changes nothing", () => {
+	const [flint, haiku, opus] = ["openrouter/recursive/flint-v1.1:free", "anthropic/claude-haiku-5-5", "anthropic/claude-opus-5-5"];
+	const table = loadPrices(new URL("../prices.json", import.meta.url).pathname);
+	assert.equal(promptAfterSwitch(10_000, 0, flint, opus, table), 18_000);
+	assert.equal(promptAfterSwitch(10_000, 3_600, flint, opus, table), 16_200); // 1,000 tokens of thinking dropped
+	assert.equal(promptAfterSwitch(10_000, 0, opus, haiku, table), 10_000);
+	assert.equal(promptAfterSwitch(1_000, 1_000_000, flint, opus, table), 0);
+	assert.equal(newTokens(opus, 100, 2_500, table), 1_100);
 });
 
 test("cold cache: switching is no dearer than staying", () => {

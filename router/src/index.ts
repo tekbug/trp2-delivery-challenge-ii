@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { breakEvenCalls, estimateCall, isWarm, loadPrices, type CallEstimate } from "./cost.ts";
+import { breakEvenCalls, estimateCall, isWarm, loadPrices, newTokens, promptAfterSwitch, type CallEstimate } from "./cost.ts";
 import { createJevEngine } from "./engines/jev.ts";
 import { rulesEngine } from "./engines/rules.ts";
 import type { Engine, EngineContext, Features } from "./engines/types.ts";
@@ -57,6 +57,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	let firstTokenAt: number | null = null;
 	/** Prompt tokens of the session's first call: Pi's system prompt and tools, plus the task. */
 	let firstPrompt = 0;
+	let firstModel: string | undefined;
 	const recent: Rec[] = [];
 
 	const split = (id: string) => [id.slice(0, id.indexOf("/")), id.slice(id.indexOf("/") + 1)] as const;
@@ -175,9 +176,11 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 
 			const current = request.previous ? keyOf(request.previous.model) : s.lastModel;
 			const P = s.prefixTokens || roughTokens(request.messages);
-			// New tokens in the next prompt: at least the last reply, which the prompt now contains. On the first
-			// call the rough count of the messages already is the whole prompt.
-			const n = s.prefixTokens === 0 ? 0 : Math.max(s.lastDeltaTokens, s.lastOutputTokens) || 1500;
+			// New tokens in the next prompt: the last reply and the tool results since. On the first call the rough
+			// count of the messages already is the whole prompt.
+			const n = s.prefixTokens === 0 ? 0 : newTokens(current, s.lastOutputTokens, s.newToolChars, prices);
+			// The whole prompt as another model would receive and count it.
+			const promptFor = (id: string) => (id === current ? P + n : promptAfterSwitch(P + n, switchLosses(s, id, 0).thinking_dropped.chars, current, id, prices));
 			const o = s.lastOutputTokens || 400;
 			const warm = current ? isWarm(current, s, now, prices) : false;
 			const f = features(request.reason, current, warm, P, now);
@@ -189,7 +192,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			const available = new Set(
 				creds
 					.filter((m) => {
-						const r = fit(ctx, m.id, P + n);
+						const r = fit(ctx, m.id, promptFor(m.id));
 						if (!r.ok) skipped.push(`${m.id} (needs ~${r.need} tokens, window ${r.window})`);
 						return r.ok;
 					})
@@ -201,16 +204,16 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			const estimates: Rec = {};
 			const payback = (candidate: string) => {
 				if (!stayNow || !current) return true;
-				const switchNow = estimateCall(candidate, false, P, n, o, prices);
-				const be = breakEvenCalls(stayNow, switchNow, estimateCall(current, true, P + n, n, o, prices), estimateCall(candidate, true, P + n, n, o, prices));
+				const switchNow = estimateCall(candidate, false, promptFor(candidate), 0, o, prices);
+				const be = breakEvenCalls(stayNow, switchNow, estimateCall(current, true, P + n, n, o, prices), estimateCall(candidate, true, promptFor(candidate), n, o, prices));
 				estimates.switch = { ...switchNow, breakeven_calls: be, horizon_calls: horizonCalls };
 				return be <= horizonCalls;
 			};
-			const callUsd = (id: string) => (id === current && stayNow ? stayNow.usd : estimateCall(id, false, P, n, o, prices).usd);
+			const callUsd = (id: string) => (id === current && stayNow ? stayNow.usd : estimateCall(id, false, promptFor(id), 0, o, prices).usd);
 			const d = applyPolicy(policy, advice, f, current, available, payback, callUsd);
 			// switches are counted in message_end from the model that actually served the call,
 			// so a switch made outside the router (another extension, /model) is counted too (OBS-5)
-			const chosen = d.stay && stayNow ? stayNow : estimateCall(d.model, false, P, n, o, prices);
+			const chosen = d.stay && stayNow ? stayNow : estimateCall(d.model, false, promptFor(d.model), 0, o, prices);
 			const target = find(ctx, d.model)!;
 			// "session" keeps the level Pi was given (configuration A's default effort); UP-EFFORT raises it.
 			const level = (d.effort === "session" ? thinkingLevel : d.effort) as typeof thinkingLevel;
@@ -302,10 +305,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		recent.push(rec);
 		if (recent.length > 20) recent.shift();
 
-		if (firstPrompt === 0) firstPrompt = prompt;
-		// Two models count the same text differently (Opus about 1.4x Flint), so a difference across a switch is not
-		// growth, and the old model's last growth says nothing about the new one's next call.
-		s.lastDeltaTokens = s.prefixTokens > 0 && s.lastModel === id ? Math.max(0, prompt - s.prefixTokens) : 0;
+		if (firstPrompt === 0 && prompt > 0) [firstPrompt, firstModel] = [prompt, id];
+		s.newToolChars = 0; // this prompt held them
 		s.prefixTokens = prompt;
 		s.lastOutputTokens = u.output ?? s.lastOutputTokens;
 		s.lastModel = id;
@@ -329,8 +330,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 	pi.on("tool_call", (event) => onToolCall(s, (event as Rec).input ?? {}));
 	pi.on("tool_result", (event) => {
 		const e = event as Rec;
-		const text = (e.content ?? []).map((c: Rec) => (c.type === "text" ? c.text : "")).join("\n").slice(-2000);
-		onToolResult(s, e.toolName, e.input ?? {}, Boolean(e.isError), text);
+		const text = (e.content ?? []).map((c: Rec) => (c.type === "text" ? c.text : "")).join("\n");
+		s.newToolChars += text.length;
+		onToolResult(s, e.toolName, e.input ?? {}, Boolean(e.isError), text.slice(-2000));
 	});
 	pi.on("turn_end", () => onTurnEnd(s));
 
@@ -369,9 +371,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		const turns = Math.max(1, maxTurns - s.turnIndex);
 		// Priced first, like a switch: the child starts cold, so its first prompt (Pi's system prompt and
 		// tools, plus the spec) is written to the cache in full. The parent's first prompt held the same
-		// system prompt and tools plus the task; the spec adds the work list. Tokenizers differ, so this
-		// is an estimate; the child's records hold the actual counts.
-		const firstPromptEst = firstPrompt + Math.max(0, Math.ceil((spec.length - task.length) / 4));
+		// system prompt and tools plus the task; the spec adds the work list. The child's records hold the
+		// actual counts.
+		const firstPromptEst = promptAfterSwitch(firstPrompt + Math.max(0, Math.ceil((spec.length - task.length) / 4)), 0, firstModel, target.id, prices);
 		const estimate = estimateCall(target.id, false, 0, firstPromptEst, s.lastOutputTokens || 500, prices);
 		// The ceiling covers sub-tasks too: one whose first call would pass it is not started. Once started,
 		// a child is limited by turns and time, not dollars (it runs on one pinned model).

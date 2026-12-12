@@ -1,6 +1,6 @@
 # Copperline model routing policy
 
-This is the plain-language version of `router/policy.yaml` (v0.8.0). The YAML file is what the
+This is the plain-language version of `router/policy.yaml` (v1.0.0). The YAML file is what the
 router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
 fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
 rule cannot be made to fire.
@@ -186,7 +186,7 @@ in full in a `subtask_start` record.
 
 ## Changing this policy
 
-Edit `router/policy.yaml` and this page together; the tests keep them in step. The version goes
-to 1.0.0 when tuning ends, before the first held-out run of Best, and does not change after that.
+Edit `router/policy.yaml` and this page together; the tests keep them in step. Version
+1.0.0 was set when tuning ended, before the first held-out run of Best, and does not change after that.
 Configurations A and B are pinned to one model, so no rule here applies to them; their records name
 whichever version was loaded.

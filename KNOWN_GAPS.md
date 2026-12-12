@@ -44,7 +44,8 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 14. **`HOLD-NO-PAYBACK` cannot fire in this pool.** At these prices every move down pays back within 3 calls, and the
     rule acts above 10. It is tested in code, and no run has exercised it.
 15. **Estimates guess the length of the reply** from the one before it. A call that writes far more than the last
-    costs more than its estimate.
+    costs more than its estimate. The factor that turns Flint's token count into Opus's (1.8) comes from six switches
+    in tuning, and Haiku's is assumed to be the same.
 16. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
     explores the wrong files looks the same as one making progress until the fifth turn.
 17. **"Verified" means a test command passed after the last edit.** It does not mean the right tests were run. An agent

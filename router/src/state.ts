@@ -24,8 +24,8 @@ export interface SessionState {
 	compactedSinceLastCall: boolean;
 	/** Prompt size of the last call as the provider reported it: input + cacheRead + cacheWrite. */
 	prefixTokens: number;
-	/** Growth of the prompt between the last two calls (new tokens per call). */
-	lastDeltaTokens: number;
+	/** Characters of tool results since the last call: the next prompt will contain them. */
+	newToolChars: number;
 	lastOutputTokens: number;
 	/** Calls in a row on the current model slower than the policy's latency target. */
 	slowCallsInARow: number;
@@ -77,7 +77,7 @@ export function newState(sessionId: string): SessionState {
 		turnIndex: 0,
 		compactedSinceLastCall: false,
 		prefixTokens: 0,
-		lastDeltaTokens: 0,
+		newToolChars: 0,
 		lastOutputTokens: 0,
 		slowCallsInARow: 0,
 		switches: 0,

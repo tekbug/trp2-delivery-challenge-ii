@@ -8,6 +8,11 @@ export interface PriceEntry {
 	usd: { input: number; output: number; cacheRead: number; cacheWrite: number };
 	cache: { kind: "explicit" | "implicit" | "kv-prefix"; ttl_s: number | null; note?: string };
 	latency?: { prefill_tps: number | null; decode_tps: number | null; load_s: number | null };
+	/**
+	 * How this model counts text, measured on our tuning runs: characters of tool output per token, and how many
+	 * tokens it counts in a whole prompt that Flint counts as 1 (system prompt and tool definitions included).
+	 */
+	tokenizer?: { chars_per_token: number; prompt_ratio: number; note?: string };
 	/** Every price is multiplied when the prompt is longer than this (Haiku 5.5: 5x above 100K tokens). */
 	long_context?: { above_tokens: number; multiplier: number };
 	source: string;
@@ -31,6 +36,25 @@ export function isWarm(model: string, s: SessionState, nowMs: number, prices: Pr
 	if (s.lastModel !== model || s.lastCallEnd === undefined || s.compactedSinceLastCall) return false;
 	const ttl = prices[model]?.cache.ttl_s;
 	return ttl == null || (nowMs - s.lastCallEnd) / 1000 <= ttl;
+}
+
+const CHARS_PER_TOKEN = 3.5; // for a model whose tokenizer we have not measured
+
+/** Tokens the next prompt adds on the same model: the last reply, and the tool results that came back since. */
+export function newTokens(model: string | undefined, lastOutputTokens: number, toolResultChars: number, prices: PriceTable): number {
+	const cpt = (model && prices[model]?.tokenizer?.chars_per_token) || CHARS_PER_TOKEN;
+	return lastOutputTokens + Math.round(toolResultChars / cpt);
+}
+
+/**
+ * The size of the same prompt after a switch. Pi leaves out the thinking that other models wrote
+ * (`droppedChars`), and the new model counts what is left with its own tokenizer.
+ */
+export function promptAfterSwitch(promptTokens: number, droppedChars: number, from: string | undefined, to: string, prices: PriceTable): number {
+	const a = from ? prices[from]?.tokenizer : undefined;
+	const b = prices[to]?.tokenizer;
+	const kept = Math.max(0, promptTokens - droppedChars / (a?.chars_per_token ?? CHARS_PER_TOKEN));
+	return Math.round((kept * (b?.prompt_ratio ?? 1)) / (a?.prompt_ratio ?? 1));
 }
 
 /**
