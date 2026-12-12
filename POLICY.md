@@ -1,6 +1,6 @@
 # Copperline model routing policy
 
-This is the plain-language version of `router/policy.yaml` (v0.7.0). The YAML file is what the
+This is the plain-language version of `router/policy.yaml` (v0.8.0). The YAML file is what the
 router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
 fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
 rule cannot be made to fire.
@@ -94,7 +94,7 @@ text (`router/test/injection.test.ts`).
 
 | Rule | When | Moves to | Why |
 |---|---|---|---|
-| `UP-EXPLORED-ENOUGH` | 8 turns exploring without an edit or a test run | the strongest model | It takes over before the first change. |
+| `UP-EXPLORED-ENOUGH` | 5 turns exploring without an edit or a test run | the strongest model | It takes over before the first change, while the prompt is still small. Everything read so far has to be written to the new model's cache, so a longer read makes the switch dearer. In the three tuning tasks, the cheap model had read every file that was later edited by its fifth turn. |
 | `UP-FAILING-TESTS` | the tests failed 2 runs in a row | one tier up | The same tests failed twice in a row. |
 | `UP-FAILED-COMMANDS` | 3 tool calls in a row failed: commands, and reads or edits that returned an error | one tier up | The model is fumbling its tools. |
 | `UP-NO-PROGRESS` | 5 turns without progress, counted from the first edit or test run | one tier up | No passing test or successful edit for five turns. Reading the code first is not a lack of progress. |

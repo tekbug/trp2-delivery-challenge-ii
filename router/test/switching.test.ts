@@ -78,7 +78,7 @@ test("exploring goes to the cheap model the engine suggests; the floor does not 
 });
 
 test("UP-EXPLORED-ENOUGH moves a long read to the strongest model, without raising effort", () => {
-	const feat = f({ phase: "exploring", exploring: true, exploringTurns: 8, currentTier: 0 });
+	const feat = f({ phase: "exploring", exploring: true, exploringTurns: 5, currentTier: 0 });
 	const d = applyPolicy(policy, hostile, feat, FLINT, all, ok);
 	assert.equal(d.model, STRONGEST);
 	assert.ok(d.fired.includes("UP-EXPLORED-ENOUGH"));

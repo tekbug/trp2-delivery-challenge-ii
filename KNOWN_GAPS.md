@@ -29,8 +29,9 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 
 ## The router
 
-9. **The policy was tuned on three tasks.** The numbers in it (8 exploring turns, 3 good turns, 2 failed test runs)
-   are reasoned choices that those runs did not contradict. They were not searched for.
+9. **The policy was tuned on three tasks.** The numbers in it (3 good turns, 2 failed test runs, 3 failed commands)
+   are reasoned choices that those runs did not contradict. Only the 5 exploring turns were set from a measurement,
+   and it comes from the same three tasks.
 10. **Thinking level `high` was never tried as a baseline.** A and Best both run at Pi's default, `medium`.
 11. **The cost ceiling does not stop a sub-task that has started.** A sub-task is limited by turns and time, not by
     dollars. Code under `payments/` or `auth/` also stays on Opus past the ceiling, by design.
@@ -43,7 +44,7 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 14. **Estimates guess the length of the reply** from the one before it. A call that writes far more than the last
     costs more than its estimate.
 15. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
-    explores the wrong files looks the same as one making progress until the eighth turn.
+    explores the wrong files looks the same as one making progress until the fifth turn.
 16. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
     RESULTS.md comes from the `rules` engine.
 17. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and

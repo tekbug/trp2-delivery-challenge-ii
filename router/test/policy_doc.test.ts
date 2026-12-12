@@ -95,7 +95,7 @@ const scenarios: Record<string, () => string[]> = {
 	"FLOOR-PAYMENTS": () => fires(advise(0), f({ pathsTouched: ["services/payments/refund.py"] }), ids[0]),
 	"FLOOR-AUTH": () => fires(advise(0), f({ pathsTouched: ["auth/session.py"] }), ids[0]),
 	"FLOOR-WORK-PHASE": () => fires(advise(0), f({ phase: "working", exploring: false }), ids[0]),
-	"UP-EXPLORED-ENOUGH": () => fires(advise(0), f({ exploringTurns: 8 }), ids[0]),
+	"UP-EXPLORED-ENOUGH": () => fires(advise(0), f({ exploringTurns: 5 }), ids[0]),
 	"UP-FAILING-TESTS": () => fires(advise(0), f({ failingTestRunsInARow: 2 }), ids[0]),
 	"UP-FAILED-COMMANDS": () => fires(advise(0), f({ failedCommandsInARow: 3 }), ids[0]),
 	"UP-NO-PROGRESS": () => fires(advise(0), f({ turnsWithoutProgress: 5 }), ids[0]),

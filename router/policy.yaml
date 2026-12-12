@@ -4,6 +4,8 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
+# v0.8.0 ends exploring after 5 turns, not 8: in all three tuning tasks the cheap model had read every file that
+# was later edited by its fifth turn, and the later turns only made the prompt larger (EXPERIMENTS.md, E7).
 # v0.7.0 lets a verified task step down mid-run once the cache is cold (HOLD-MID-TOOL-SEQUENCE used to block
 # every step down in a run with one prompt; EXPERIMENTS.md, E7).
 # v0.6.0 goes back to the interim's models: Flint (free), Haiku 5.5, and Opus 5.5 as the strongest. It also
@@ -20,7 +22,7 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.7.0
+version: 0.8.0
 effective: 2026-12-12
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
@@ -70,9 +72,9 @@ floors:
 # When to move to a stronger model.
 step_up:
   - id: UP-EXPLORED-ENOUGH
-    when: { exploring_turns: 8 }
+    when: { exploring_turns: 5 }
     to_tier: strongest
-    why: Eight turns of reading without a change or a test run. The strongest model takes over before the first change.
+    why: Five turns of reading without a change or a test run. The strongest model takes over before the first change, while the prompt it must write to its cache is still small.
   - id: UP-FAILING-TESTS
     when: { failing_test_runs_in_a_row: 2 }
     by_tiers: 1
