@@ -26,6 +26,8 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 7. **The block cannot stop a model remembering a fix** from its training. These are public repositories with public
    fixes. Our check looks for downloads and cannot see this.
 8. **Each trial got 4 GB of memory,** where the tasks ask for 8 GB, because the machine has 8 GB for all containers.
+   A's process on copier was killed (exit code 137) during its own full test run, after its fix was written. We did not
+   establish why. The fix passed, but A's cost and time there are a little lower than a finished run's would be.
 
 ## The router
 
@@ -47,8 +49,9 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 14. **`HOLD-NO-PAYBACK` cannot fire in this pool.** At these prices every move down pays back within 3 calls, and the
     rule acts above 10. It is tested in code, and no run has exercised it.
 15. **Estimates guess the length of the reply** from the one before it. A call that writes far more than the last
-    costs more than its estimate. The factor that turns Flint's token count into Opus's (1.8) comes from six switches
-    in tuning, and Haiku's is assumed to be the same.
+    costs more than its estimate. In the held-out runs the median dollar error over all paid calls was 21%. The factor
+    that turns Flint's token count into Opus's (1.8) comes from six switches in tuning and held on five more. Haiku's
+    is assumed to be the same.
 16. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
     explores the wrong files looks the same as one making progress until the fifth turn.
 17. **"Verified" is often wrong.** The router calls a change tested when a test command after the last edit shows no

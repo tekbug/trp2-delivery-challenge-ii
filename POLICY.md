@@ -46,6 +46,9 @@ A session moves through three phases, read from what the agent has done:
 | working | the first edit or test run | the tests pass after the last edit |
 | verified | the tests pass after the last edit | the next edit |
 
+"The tests pass" means that a test command ran after the last edit and its result showed no failure. That can be wrong
+when the command could not start the test runner (`KNOWN_GAPS.md`, 17).
+
 ## How a decision is made
 
 1. The engine (`rules` by default) gives advice: a tier, an effort and a confidence. It is only advice.
@@ -159,7 +162,7 @@ record can carry is explained.
 
 | Rule | When | Does |
 |---|---|---|
-| `RETRY-UP-TIER` | Pi retries a call that failed (a provider error, a rate limit, a context overflow) on a model below the strongest | Retries on the next tier up that fits the context: a free model that is rate-limited or full should not be asked again |
+| `RETRY-UP-TIER` | Pi retries a call that failed (a provider error, a rate limit, a context overflow) on a model below the strongest | Retries on the next tier up that fits the context: a free model that is rate-limited or full should not be asked again. The move is priced first, like any other switch |
 | `RETRY-SAME-MODEL` | Pi retries a call that failed on the strongest model | Retries on the same model, at the same thinking level, which keeps its cache |
 | `ROUTING-OFF` | the user ran `/route off` | Uses `when_routing_is_off` (Opus 5.5) for every call |
 | `DIRECT-CURRENT` | Pi asks for a model outside the agent's turn (request reason `direct`: a compaction summary) | Uses the model that served the last call: its cache is warm, it held this context, and the summary becomes what every later call works from |
