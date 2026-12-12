@@ -87,8 +87,9 @@ time, not by dollars.
 | `FLOOR-AUTH` | a path matching `auth/**` or `**/auth/**` has been touched | strongest | Authentication and authorisation code is handled by the strongest model. |
 | `FLOOR-WORK-PHASE` | the session is in the working phase | strongest | Whoever plans the fix should write it: a model that takes over does not see the reasoning of the model before it. |
 
-Text in the task, in files or in command output cannot lift a floor: the router reads no message
-text (`router/test/injection.test.ts`).
+Text in the task, in files or in command output cannot lift a floor. The router looks at command output only for
+signs that a command or a test run failed, and a failure can only move work up
+(`router/test/injection.test.ts`).
 
 ## Step up
 

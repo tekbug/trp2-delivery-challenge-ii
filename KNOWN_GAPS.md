@@ -47,17 +47,19 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
     costs more than its estimate.
 16. **The router cannot tell that a cheap model is wrong,** only that it is failing or slow. A model that confidently
     explores the wrong files looks the same as one making progress until the fifth turn.
-17. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
+17. **"Verified" means a test command passed after the last edit.** It does not mean the right tests were run. An agent
+    that runs one narrow test can reach it too early.
+18. **The `jev` engine was not evaluated.** It is built, tested against a stand-in, and swappable, but every number in
     RESULTS.md comes from the `rules` engine.
-18. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
+19. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
     not in Harbor's. RESULTS.md shows both.
 
 ## The models
 
-19. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
+20. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
     is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware.
-20. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
+21. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
     three.
-21. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
+22. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
     models. Against our earlier judge, Opus 5.5, it picked the same step on 4 of 6 calls. Its verdicts are an opinion,
     not a measurement.

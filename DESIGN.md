@@ -15,8 +15,9 @@ and decides. Floors are applied to the engine's answer, so no answer can go belo
 | `jev` | Asks TypeSafe's hosted Jev which tier fits, showing it numbers and fixed words only. Falls back to `rules` if Jev is missing, slow or fails | Yes |
 
 Swap them with `ROUTER_ENGINE=jev`. No policy line changes. Features are counts and states taken from tool events
-(edits, test runs, failures, cache age, dollars spent), never text from the task, files or output, so nothing
-written in a repository can talk to the router (`test/injection.test.ts`).
+(edits, test runs, failures, cache age, dollars spent). The router reads the commands the agent runs, and looks in
+their output for one thing: signs of a failure. Those can only move work up, so text in a repository can make a
+task dearer, but cannot put it on a weaker model or below a floor (`test/injection.test.ts`).
 
 ## Levels of routing, and what context each receives
 
