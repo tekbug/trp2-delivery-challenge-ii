@@ -99,6 +99,11 @@ Harbor notes:
   `--allow-agent-host` is ignored while it is. That is why the block works on a copy of the task.
 - The task image is `amd64`, emulated on Apple Silicon: building it and installing Node and Pi in it
   takes minutes before the agent starts.
+- On Saturday afternoon our connection fell to about 20 KB/s and two trials passed the 18-minute setup limit
+  before an agent started, one held-out (A on hermes-webui) and one tuning. Since then setup unpacks a saved copy
+  of what Harbor's own install had produced (nvm 0.40.2, Node 22.24.0, Pi 1.8.0) if
+  `eval/datasets/cache/pi-1.8.0-linux-x64.tar.gz` exists; without it, Harbor downloads them as before. The adapter
+  checks the file's SHA-256. The agent gets the same software either way, and setup time is not in the results.
 
 ### Upstream blocked while the agent works
 

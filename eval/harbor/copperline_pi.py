@@ -23,12 +23,16 @@ Configuration (host environment, read when the trial starts):
   COPPERLINE_MODELS   Pi models.json for local providers (optional)
   COPPERLINE_ENGINE   engine name            (default rules)
   COPPERLINE_CLASSIFIER  classifier for the jev engine (default openrouter/~typesafe/jev-latest)
+  COPPERLINE_PI_ARCHIVE  an archive of ~/.nvm with Node and Pi in it, to install from instead of downloading both
+                      (optional; must match PI_ARCHIVE_SHA256). A uv-<task>.tar.gz next to it holds what
+                      _FETCH_UV_PROJECT would download for that task, and is unpacked first
   COPPERLINE_BLOCK    set to 1 when the task's agent phase is on the allow-list of upstream_block.py: setup
                       prepares the container for it, and the records get a network.json saying so
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -50,6 +54,18 @@ REMOTE_ROUTER = PurePosixPath("/opt/copperline-router")
 TRACE_SUBDIR = "copperline-traces"
 # The only host variables that may reach Pi. Pi has no permission prompts, so nothing else goes in.
 KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "GEMINI_API_KEY")
+
+
+# What Harbor's own install left in ~/.nvm of a held-out trial on 12 Dec 2026: nvm 0.40.2, Node 22.24.0, Pi 1.8.0,
+# linux/amd64. Both downloads take minutes per trial on a good connection and passed the setup limit on a bad one.
+PI_ARCHIVE_SHA256 = "e2fccfeb6a169f2a4cd1db8507e1cde14be577761253b7a9971eb8e814f2b7f9"
+_UNPACK_PI = """
+set -e
+mkdir -p "$HOME/.nvm"
+tar -xzf /tmp/pi-archive.tar.gz -C "$HOME/.nvm"
+. "$HOME/.nvm/nvm.sh"
+pi --version
+"""
 
 
 # Some older task images keep the repository's later commits, reachable from release tags, the upstream fix
@@ -107,7 +123,15 @@ class CopperlinePi(Pi):
             (into / "network.json").write_text(json.dumps({"agent_allowed_hosts": ALLOWED_HOSTS}) + "\n")
 
     async def install(self, environment: BaseEnvironment) -> None:
-        await super().install(environment)
+        archive = _setting("COPPERLINE_PI_ARCHIVE", None)
+        if archive is None:
+            await super().install(environment)
+        else:
+            if self._version != "1.8.0" or hashlib.sha256(archive.read_bytes()).hexdigest() != PI_ARCHIVE_SHA256:
+                raise ValueError(f"{archive} is not the Pi 1.8.0 archive this adapter knows")
+            await environment.upload_file(archive, "/tmp/pi-archive.tar.gz")
+            await self.exec_as_agent(environment, command=_UNPACK_PI)
+            await self.exec_as_root(environment, command="rm -f /tmp/pi-archive.tar.gz")
         with tempfile.TemporaryDirectory(prefix="copperline-router-") as tmp:
             stage = Path(tmp) / "copperline-router"
             stage.mkdir()
@@ -116,6 +140,11 @@ class CopperlinePi(Pi):
         await self.exec_as_root(environment, command=f"chmod -R a+rX {REMOTE_ROUTER}")
         if os.environ.get("COPPERLINE_BLOCK"):
             await self.exec_as_agent(environment, command=_DROP_LATER_COMMITS)
+            uv_cache = archive.with_name(f"uv-{environment.environment_name}.tar.gz") if archive else None
+            if uv_cache and uv_cache.exists():
+                await environment.upload_file(uv_cache, "/tmp/uv-cache.tar.gz")
+                await self.exec_as_agent(environment, command='tar -xzf /tmp/uv-cache.tar.gz -C "$HOME"')
+                await self.exec_as_root(environment, command="rm -f /tmp/uv-cache.tar.gz")
             await self.exec_as_agent(environment, command=_FETCH_UV_PROJECT)
 
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:

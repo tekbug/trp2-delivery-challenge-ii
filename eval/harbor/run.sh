@@ -53,6 +53,9 @@ common=(--override-memory-mb 4096 -n 1 -o eval/jobs --job-name "$JOB" -y)
 # Setup also fetches a uv project's test dependencies before the block starts (copier: about 2 minutes on top
 # of 3), which can pass Harbor's 360 s limit. Setup time is not part of the agent's time.
 [ -n "${COPPERLINE_BLOCK:-}" ] && common+=(--agent-setup-timeout-multiplier 3)
+# Install Node and Pi from a saved copy when there is one (eval/README.md), instead of downloading them each time.
+archive="$ROOT/eval/datasets/cache/pi-1.8.0-linux-x64.tar.gz"
+[ -f "$archive" ] && export COPPERLINE_PI_ARCHIVE="$archive"
 # A and Best run at the same thinking level, so Best's strongest-model calls match A's.
 ours=(-a copperline_pi:CopperlinePi --ak version=1.8.0 --ak thinking=medium)
 export PYTHONPATH="$ROOT/eval/harbor${PYTHONPATH:+:$PYTHONPATH}"
