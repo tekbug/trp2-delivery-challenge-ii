@@ -1,0 +1,10 @@
+{
+  "fail_to_pass": {
+    "tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing": "PASSED",
+    "tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes": "PASSED"
+  },
+  "pass_to_pass": {},
+  "fail_to_pass_ok": true,
+  "pass_to_pass_ok": true,
+  "resolved": true
+}

@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "c01da90e-8eb4-4b1a-a5f3-0b6f663b98d1",
+    "task_name": "swe-rebench/joke2k__faker-2309",
+    "trial_name": "joke2k__faker-2309__jofWnG3",
+    "trial_uri": "file://<repo>/eval/jobs/block2-B-local-joke2k__faker-2309/joke2k__faker-2309__jofWnG3",
+    "task_id": {
+        "path": "<repo>/eval/datasets/blocked/joke2k__faker-2309"
+    },
+    "source": null,
+    "task_checksum": "5a27d5963d9059c5878dc0f56f359dd7480cc61d874d25277099938a7a9a5583",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "<repo>/eval/datasets/blocked/joke2k__faker-2309",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "joke2k__faker-2309__jofWnG3",
+        "trials_dir": "eval/jobs/block2-B-local-joke2k__faker-2309",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "llama/flint-v1.1",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "thinking": "medium",
+                "max_turns": 60
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": 4096,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "723b0665-7af6-41c7-98f7-c7cce0883313",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "llama/flint-v1.1",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 931547,
+        "n_cache_tokens": 889604,
+        "n_output_tokens": 10498,
+        "cost_usd": null,
+        "model_usage": {
+            "llama/flint-v1.1": {
+                "n_input_tokens": 931547,
+                "n_cache_tokens": 889604,
+                "n_output_tokens": 10498,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T08:26:57.163370Z",
+    "finished_at": "2026-12-12T08:37:39.299781Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T08:26:57.293034Z",
+        "finished_at": "2026-12-12T08:27:02.574106Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T08:27:02.574450Z",
+        "finished_at": "2026-12-12T08:29:10.473229Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T08:29:10.476859Z",
+        "finished_at": "2026-12-12T08:37:22.371319Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T08:37:22.930571Z",
+        "finished_at": "2026-12-12T08:37:25.158155Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

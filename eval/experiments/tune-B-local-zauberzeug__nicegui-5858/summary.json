@@ -1,0 +1,43 @@
+{
+  "trial": "zauberzeug__nicegui-5858__H85kjFv",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "llama/flint-v1.1",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 2.526481,
+    "agent_setup": 93.529279,
+    "agent": 376.386517,
+    "verifier": 54.683936
+  },
+  "harbor_tokens": {
+    "input": 282859,
+    "cached": 209361,
+    "output": 7489,
+    "usd": null
+  },
+  "router": {
+    "calls": 24,
+    "per_model": {
+      "llama/flint-v1.1": {
+        "calls": 24,
+        "input": 73498,
+        "cacheRead": 209361,
+        "cacheWrite": 0,
+        "output": 7489,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 2,
+    "prompt_tokens": 282859,
+    "cached_tokens": 209361,
+    "cache_hit_rate": 0.7401602918768715,
+    "output_tokens": 7489,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

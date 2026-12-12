@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+collecting ... collected 2 items
+
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing PASSED [ 50%]
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes PASSED [100%]
+
+==================================== PASSES ====================================
+_____________ TestCLIArgParsing.test_cli_include_argument_parsing ______________
+----------------------------- Captured stdout call -----------------------------
+
+
+_________________ TestCLIArgParsing.test_cli_multiple_includes _________________
+----------------------------- Captured stdout call -----------------------------
+
+
+=========================== short test summary info ============================
+PASSED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing
+PASSED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes
+============================== 2 passed in 0.12s ===============================
+SWE-rebench results:
+PASSED

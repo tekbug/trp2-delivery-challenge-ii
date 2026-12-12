@@ -1,0 +1,43 @@
+{
+  "trial": "joke2k__faker-2309__Hd2FWEw",
+  "task": "swe-rebench/joke2k__faker-2309",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 2.871114,
+    "agent_setup": 265.622239,
+    "agent": 7.350905,
+    "verifier": 2.292391
+  },
+  "harbor_tokens": {
+    "input": 1619,
+    "cached": 0,
+    "output": 461,
+    "usd": null
+  },
+  "router": {
+    "calls": 1,
+    "per_model": {
+      "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+        "calls": 1,
+        "input": 1619,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 461,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 1619,
+    "cached_tokens": 0,
+    "cache_hit_rate": 0.0,
+    "output_tokens": 461,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

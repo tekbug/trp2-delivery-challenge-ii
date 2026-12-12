@@ -1,0 +1,43 @@
+{
+  "trial": "pydata__xarray-10035__PrfSxeY",
+  "task": "swe-rebench/pydata__xarray-10035",
+  "model": "llama/flint-v1.1",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+  "seconds": {
+    "environment_setup": 3.331792,
+    "agent_setup": 151.617844,
+    "agent": 3000.107235,
+    "verifier": 29.155298
+  },
+  "harbor_tokens": {
+    "input": 1283845,
+    "cached": 838548,
+    "output": 67599,
+    "usd": null
+  },
+  "router": {
+    "calls": 84,
+    "per_model": {
+      "llama/flint-v1.1": {
+        "calls": 84,
+        "input": 445297,
+        "cacheRead": 838548,
+        "cacheWrite": 0,
+        "output": 67599,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 16,
+    "prompt_tokens": 1283845,
+    "cached_tokens": 838548,
+    "cache_hit_rate": 0.653153612780359,
+    "output_tokens": 67599,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

@@ -1,0 +1,5 @@
+Copperline router receipt  (policy 0.5.0-local, engine rules, session 01a2695e-e015-76cd-a75a-5e852d70ee9c)
+  llama/flint-v1.1: 60 calls, $0.0000, 889604 cached / 41943 uncached input, 10498 output
+  total: 60 calls, $0.0000, 0 switches
+  cache hit rate: 95.5% of prompt tokens read from cache
+  ESTIMATE, staying on anthropic/claude-sonnet-5-5 (configuration A's model): $0.2778 (same tokens re-priced; a pinned run would differ)

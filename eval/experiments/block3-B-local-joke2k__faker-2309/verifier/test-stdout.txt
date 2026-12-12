@@ -1,0 +1,37 @@
+============================= test session starts ==============================
+collecting ... collected 2 items
+
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing FAILED [ 50%]
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes FAILED [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: 'profile' unexpectedly found in ['my.provider', 'profile']
+----------------------------- Captured stdout call -----------------------------
+
+
+/opt/conda/envs/testbed/lib/python3.12/unittest/case.py:715: AssertionError: 'profile' unexpectedly found in ['my.provider', 'profile']
+E   AssertionError: Lists differ: ['p2', 'profile'] != ['p1', 'p2']
+    
+    First differing element 0:
+    'p2'
+    'p1'
+    
+    - ['p2', 'profile']
+    + ['p1', 'p2']
+----------------------------- Captured stdout call -----------------------------
+
+
+/opt/conda/envs/testbed/lib/python3.12/unittest/case.py:715: AssertionError: Lists differ: ['p2', 'profile'] != ['p1', 'p2']
+=========================== short test summary info ============================
+FAILED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing - AssertionError: 'profile' unexpectedly found in ['my.provider', 'profile']
+FAILED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes - AssertionError: Lists differ: ['p2', 'profile'] != ['p1', 'p2']
+
+First differing element 0:
+'p2'
+'p1'
+
+- ['p2', 'profile']
++ ['p1', 'p2']
+============================== 2 failed in 0.17s ===============================
+SWE-rebench results:
+FAILED

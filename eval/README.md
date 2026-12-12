@@ -23,7 +23,9 @@ mkdir -p eval/datasets && cd eval/datasets && harbor dataset download swe-rebenc
 brew install llama.cpp                                    # local Flint (see below)
 ```
 
-`eval/datasets/` (59 MB of task definitions) and `eval/jobs/` (raw Harbor output) are gitignored.
+`eval/datasets/` (59 MB of task definitions) and `eval/jobs/` (raw Harbor output) are gitignored. Raw job
+files hold local paths and several copies of each session, so `scripts/collect_run.py` commits a scrubbed copy
+of each run we quote: A, B and Best to `runs/`, everything else to `eval/experiments/<job-name>/`.
 
 **Pull each task image before its first run.** Harbor builds every task from a 5 GB `x86_64` image.
 The first smoke run failed after 33 s because Docker's build step timed out resolving
@@ -398,6 +400,7 @@ TRACE_DIR=$PWD/eval/smoke/observations/switch_e2e_local PI_LOCAL_POOL=1 scripts/
 # tuning runs (config A on Sonnet 5.5), then collect and report
 eval/harbor/run.sh A eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 tune-A-faker-2309 --ak max_turns=100
 python3 scripts/collect_run.py eval/jobs/tune-A-faker-2309 --config A --split tuning
+python3 scripts/collect_run.py eval/jobs/block3-B-local-joke2k__faker-2309 --experiment   # neither A, B nor Best
 python3 scripts/make_results.py --split tuning
 python3 scripts/spend.py
 python3 scripts/brier.py

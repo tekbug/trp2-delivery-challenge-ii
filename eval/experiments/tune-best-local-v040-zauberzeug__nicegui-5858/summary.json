@@ -1,0 +1,54 @@
+{
+  "trial": "zauberzeug__nicegui-5858__R29xMXH",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 1.899111,
+    "agent_setup": 160.996366,
+    "agent": 23.854448,
+    "verifier": 28.335804
+  },
+  "harbor_tokens": {
+    "input": 41522,
+    "cached": 28195,
+    "output": 1857,
+    "usd": 0.044101100000000004
+  },
+  "router": {
+    "calls": 5,
+    "per_model": {
+      "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+        "calls": 1,
+        "input": 3343,
+        "cacheRead": 534,
+        "cacheWrite": 0,
+        "output": 219,
+        "usd": 0.0
+      },
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 4,
+        "input": 10,
+        "cacheRead": 27661,
+        "cacheWrite": 9974,
+        "output": 1638,
+        "usd": 0.044101100000000004
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 41522,
+    "cached_tokens": 28195,
+    "cache_hit_rate": 0.6790376186118202,
+    "output_tokens": 1857,
+    "usd": 0.044101100000000004,
+    "rules_fired": {
+      "UP-EARLY-STOP": 3,
+      "FLOOR-WORK-PHASE": 1
+    }
+  }
+}

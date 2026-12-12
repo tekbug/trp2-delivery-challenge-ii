@@ -1,0 +1,54 @@
+{
+  "trial": "joke2k__faker-2309__kks2pAW",
+  "task": "swe-rebench/joke2k__faker-2309",
+  "model": "router/auto",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 2.877929,
+    "agent_setup": 164.040615,
+    "agent": 30.167822,
+    "verifier": 2.7746
+  },
+  "harbor_tokens": {
+    "input": 25967,
+    "cached": 20311,
+    "output": 2906,
+    "usd": 0.0265466
+  },
+  "router": {
+    "calls": 7,
+    "per_model": {
+      "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+        "calls": 1,
+        "input": 1619,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 1463,
+        "usd": 0.0
+      },
+      "anthropic/claude-sonnet-5-5": {
+        "calls": 6,
+        "input": 14,
+        "cacheRead": 20311,
+        "cacheWrite": 4023,
+        "output": 1443,
+        "usd": 0.0265466
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 25967,
+    "cached_tokens": 20311,
+    "cache_hit_rate": 0.782185081064428,
+    "output_tokens": 2906,
+    "usd": 0.0265466,
+    "rules_fired": {
+      "UP-EARLY-STOP": 5,
+      "HOLD-MID-TOOL-SEQUENCE": 1
+    }
+  }
+}

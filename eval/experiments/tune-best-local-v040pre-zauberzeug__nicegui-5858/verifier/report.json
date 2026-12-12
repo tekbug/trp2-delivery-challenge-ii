@@ -1,0 +1,14 @@
+{
+  "fail_to_pass": {
+    "tests/test_xterm.py::test_bell_and_data_events": "FAILED",
+    "tests/test_xterm.py::test_fit_and_resize_event": "FAILED"
+  },
+  "pass_to_pass": {
+    "tests/test_xterm.py::test_init": "FAILED",
+    "tests/test_xterm.py::test_write": "PASSED",
+    "tests/test_xterm.py::test_run_terminal_method": "PASSED"
+  },
+  "fail_to_pass_ok": false,
+  "pass_to_pass_ok": false,
+  "resolved": false
+}

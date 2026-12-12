@@ -1,0 +1,43 @@
+{
+  "trial": "pydata__xarray-10035__tXMpQy8",
+  "task": "swe-rebench/pydata__xarray-10035",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 1.921238,
+    "agent_setup": 96.543236,
+    "agent": 7.314504,
+    "verifier": 25.001162
+  },
+  "harbor_tokens": {
+    "input": 2550,
+    "cached": 1366,
+    "output": 626,
+    "usd": null
+  },
+  "router": {
+    "calls": 1,
+    "per_model": {
+      "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+        "calls": 1,
+        "input": 1184,
+        "cacheRead": 1366,
+        "cacheWrite": 0,
+        "output": 626,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 2550,
+    "cached_tokens": 1366,
+    "cache_hit_rate": 0.5356862745098039,
+    "output_tokens": 626,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

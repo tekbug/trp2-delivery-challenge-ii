@@ -1,0 +1,43 @@
+{
+  "trial": "zauberzeug__nicegui-5858__NUm4zeV",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 2.231612,
+    "agent_setup": 167.837682,
+    "agent": 6.09392,
+    "verifier": 99.960606
+  },
+  "harbor_tokens": {
+    "input": 3877,
+    "cached": 534,
+    "output": 219,
+    "usd": null
+  },
+  "router": {
+    "calls": 1,
+    "per_model": {
+      "dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m": {
+        "calls": 1,
+        "input": 3343,
+        "cacheRead": 534,
+        "cacheWrite": 0,
+        "output": 219,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 3877,
+    "cached_tokens": 534,
+    "cache_hit_rate": 0.1377353623936033,
+    "output_tokens": 219,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}

@@ -1,0 +1,45 @@
+============================= test session starts ==============================
+collecting ... collected 2 items
+
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing PASSED [ 50%]
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes FAILED [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: Lists differ: ['faker.providers', 'p1', 'p2'] != ['p1', 'p2']
+    
+    First differing element 0:
+    'faker.providers'
+    'p1'
+    
+    First list contains 1 additional elements.
+    First extra element 2:
+    'p2'
+    
+    - ['faker.providers', 'p1', 'p2']
+    + ['p1', 'p2']
+----------------------------- Captured stdout call -----------------------------
+
+
+/opt/conda/envs/testbed/lib/python3.12/unittest/case.py:715: AssertionError: Lists differ: ['faker.providers', 'p1', 'p2'] != ['p1', 'p2']
+==================================== PASSES ====================================
+_____________ TestCLIArgParsing.test_cli_include_argument_parsing ______________
+----------------------------- Captured stdout call -----------------------------
+
+
+=========================== short test summary info ============================
+PASSED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing
+FAILED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes - AssertionError: Lists differ: ['faker.providers', 'p1', 'p2'] != ['p1', 'p2']
+
+First differing element 0:
+'faker.providers'
+'p1'
+
+First list contains 1 additional elements.
+First extra element 2:
+'p2'
+
+- ['faker.providers', 'p1', 'p2']
++ ['p1', 'p2']
+========================= 1 failed, 1 passed in 0.13s ==========================
+SWE-rebench results:
+FAILED

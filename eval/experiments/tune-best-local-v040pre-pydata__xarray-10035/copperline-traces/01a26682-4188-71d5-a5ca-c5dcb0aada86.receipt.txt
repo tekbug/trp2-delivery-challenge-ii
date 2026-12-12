@@ -1,0 +1,5 @@
+Copperline router receipt  (policy 0.3.0-local, engine rules, session 01a26682-4188-71d5-a5ca-c5dcb0aada86)
+  dmr/hf.co/unsloth/qwen3-0.6b-gguf:q4_k_m: 1 calls, $0.0000, 1366 cached / 1184 uncached input, 626 output
+  total: 1 calls, $0.0000, 0 switches
+  cache hit rate: 53.6% of prompt tokens read from cache
+  ESTIMATE, staying on anthropic/claude-sonnet-5-5 (configuration A's model): $0.0088 (same tokens re-priced; a pinned run would differ)

@@ -1,8 +1,8 @@
 # Experiments
 
 A log of runs made outside the planned setup, and of settings chosen along the way. Each entry says why it
-was run, what it can show and what it cannot. Numbers come from `runs/` and `eval/jobs/` through the
-scripts in `scripts/`. Nothing here is a held-out result unless the entry says so.
+was run, what it can show and what it cannot. Numbers come from `runs/` (A, B and Best) and `eval/experiments/`
+(every other run, one folder per job name) through the scripts in `scripts/`. Nothing here is a held-out result unless the entry says so.
 
 ## E0. Thinking level `medium` for A and Best (decided Fri 11 Dec)
 
@@ -276,7 +276,8 @@ way says nothing about whether a model can do the work, or whether routing to it
 - **Reporting:** `make_results.py` lists attempts to fetch the project and marks a pass that reached it.
   The reward stays as Harbor's verifier gave it; a second pass rate leaves those runs out.
 
-How it works: `eval/README.md`, "Upstream blocked while the agent works".
+How it works: `eval/README.md`, "Upstream blocked while the agent works". Job names for the rows below:
+`tune-B-local-…`, `block-B-local-…`, `block2-B-local-…` and `block3-B-local-joke2k__faker-2309`.
 
 **How it got there.** Each version was tried on faker with the model that went looking (pinned local Flint):
 
