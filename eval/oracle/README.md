@@ -18,4 +18,4 @@ the live YouTube Music service, and the responses lack the page content the test
 task is unpassable for A, B and Best alike.
 
 Each `heldout/<task>/` folder holds the oracle's verifier `report.json`, its `reward.txt`, and the
-Harbor job it came from (`SOURCE.txt`). A's reports are in `runs/heldout/<task>/A/verifier/`.
+Harbor job it came from (`SOURCE.txt`). The reports of A's first runs (Sonnet 5.5) are in `eval/experiments/A-sonnet/heldout/<task>/verifier/`.

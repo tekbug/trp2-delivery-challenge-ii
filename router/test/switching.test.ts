@@ -12,9 +12,9 @@ import { newState, onAssistantMessage, onToolResult, onTurnEnd, phaseOf, resetLe
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const policy = loadPolicy(here("../policy.yaml"));
 const FLINT = "openrouter/recursive/flint-v1.1:free";
-const MUSE = "openrouter/meta/muse-ember-1.1:free";
-const STRONGEST = "anthropic/claude-sonnet-5-5";
-const all = new Set([FLINT, MUSE, STRONGEST]);
+const MIDDLE = "anthropic/claude-haiku-5-5";
+const STRONGEST = "anthropic/claude-opus-5-5";
+const all = new Set([FLINT, MIDDLE, STRONGEST]);
 const ok = () => true;
 
 const f = (over: Partial<Features> = {}): Features => ({
@@ -106,7 +106,7 @@ test("UP-EFFORT: trouble on the strongest model raises effort instead of switchi
 
 test("trouble on a cheap model switches up a tier rather than raising effort", () => {
 	const d = applyPolicy(policy, hostile, f({ phase: "exploring", exploring: true, currentTier: 0, failedCommandsInARow: 3 }), FLINT, all, ok);
-	assert.equal(d.model, MUSE);
+	assert.equal(d.model, MIDDLE);
 	assert.equal(d.effort, "session");
 	assert.ok(!d.fired.includes("UP-EFFORT"));
 });
@@ -137,7 +137,7 @@ test("switch losses: thinking written by other models is dropped, the target's o
 	assert.deepEqual(toFlint.thinking_dropped, { blocks: 1, chars: "summary".length, written_by: [STRONGEST] });
 
 	// after a compaction only the kept messages count
-	resetLedger(s, [{ role: "assistant", provider: "anthropic", model: "claude-sonnet-5-5", content: [{ type: "thinking", thinking: "kept" }] }]);
+	resetLedger(s, [{ role: "assistant", provider: "anthropic", model: "claude-opus-5-5", content: [{ type: "thinking", thinking: "kept" }] }]);
 	assert.deepEqual(switchLosses(s, FLINT, 0).thinking_dropped, { blocks: 1, chars: 4, written_by: [STRONGEST] });
 });
 

@@ -86,6 +86,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			switches: s.switches,
 			turnsSinceSwitch: s.turnsSinceSwitch,
 			pathsTouched: [...s.pathsTouched],
+			spentUsd: s.totals.usd,
+			slowCallsInARow: s.slowCallsInARow,
 		};
 	}
 
@@ -197,7 +199,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 				estimates.switch = { ...switchNow, breakeven_calls: be, horizon_calls: horizonCalls };
 				return be <= horizonCalls;
 			};
-			const d = applyPolicy(policy, advice, f, current, available, payback);
+			const callUsd = (id: string) => (id === current && stayNow ? stayNow.usd : estimateCall(id, false, P, n, o, prices).usd);
+			const d = applyPolicy(policy, advice, f, current, available, payback, callUsd);
 			// switches are counted in message_end from the model that actually served the call,
 			// so a switch made outside the router (another extension, /model) is counted too (OBS-5)
 			const chosen = d.stay && stayNow ? stayNow : estimateCall(d.model, false, P, n, o, prices);
@@ -212,6 +215,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 				policy: { version: policy.version, fired: skipped.length ? [...d.fired, "SKIP-CONTEXT-FIT"] : d.fired, unmet: d.unmet, ...(skipped.length ? { skipped } : {}) },
 				decision: { model: d.model, tier: d.tier, effort: level, from: current ?? null, switched },
 				estimate: { stay: stayNow, chosen, ...estimates },
+				...(policy.limits ? { budget: { spent_usd: s.totals.usd, ceiling_usd: policy.limits.cost_ceiling_per_task_usd } } : {}),
 			};
 			// Context integrity: name what this switch loses before it happens. Pi drops thinking that
 			// another model wrote (pi-ai transformMessages); tool calls, results and visible text survive.
@@ -276,7 +280,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 			s.switches += 1;
 			s.turnsSinceSwitch = 0;
 			rec.switch = { from: s.lastModel, to: id, by: pending ? "router" : "external" };
+			s.slowCallsInARow = 0;
 		}
+		if (policy.limits) s.slowCallsInARow = rec.actual.latency_s > policy.limits.latency_target_per_call_s ? s.slowCallsInARow + 1 : 0;
 		const est = rec.estimate?.chosen as CallEstimate | undefined;
 		if (est) {
 			rec.drift = {
@@ -358,6 +364,13 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		// is an estimate; the child's records hold the actual counts.
 		const firstPromptEst = firstPrompt + Math.max(0, Math.ceil((spec.length - task.length) / 4));
 		const estimate = estimateCall(target.id, false, 0, firstPromptEst, s.lastOutputTokens || 500, prices);
+		// The ceiling covers sub-tasks too: one whose first call would pass it is not started. Once started,
+		// a child is limited by turns and time, not dollars (it runs on one pinned model).
+		const ceiling = policy.limits?.cost_ceiling_per_task_usd;
+		if (ceiling !== undefined && s.totals.usd + estimate.usd > ceiling) {
+			trace.write({ kind: "subtask_skipped", session: s.sessionId, call: s.callIndex, rule: subtaskRule.id, by: "LIMIT-COST-CEILING", spent_usd: s.totals.usd, estimate });
+			return;
+		}
 		const [provider, modelId] = split(target.id);
 		const base: Rec = {
 			session: s.sessionId,

@@ -6,7 +6,10 @@ import { parse } from "yaml";
 import type { Advice, Features } from "./engines/types.ts";
 
 type TierRef = number | "strongest";
-interface Rule { id: string; why?: string; when?: Record<string, number | string>; by_tiers?: number; to_tier?: TierRef }
+/** `trouble: false`: the rule moves the work but says nothing about the model struggling, so it never raises effort. */
+interface Rule { id: string; why?: string; when?: Record<string, number | string>; by_tiers?: number; to_tier?: TierRef; trouble?: boolean }
+/** Per task and per call. LIMIT-COST-CEILING enforces the first; the second feeds `slow_calls_in_a_row`. */
+interface Limits { cost_ceiling_per_task_usd: number; latency_target_per_call_s: number; rules?: { id: string; why?: string }[] }
 /** A floor applies to paths the session touched, or to a phase of the work. */
 interface Floor { id: string; paths?: string[]; phase?: string; min_tier: TierRef; why?: string; re?: RegExp[] }
 interface EffortPolicy {
@@ -28,6 +31,7 @@ export interface Policy {
 	version: string;
 	models: { id: string; tier: number; note?: string }[];
 	when_routing_is_off: string;
+	limits?: Limits;
 	floors: Floor[];
 	step_up: Rule[];
 	step_down: Rule[];
@@ -89,6 +93,7 @@ function counterMet(when: Record<string, number | string> | undefined, f: Featur
 		edits_to_same_region: f.maxSameRegionEdits,
 		green_turns_in_a_row: f.greenTurnsInARow,
 		exploring_turns: f.exploringTurns,
+		slow_calls_in_a_row: f.slowCallsInARow,
 		cache: f.cache,
 		phase: f.phase,
 	};
@@ -98,6 +103,7 @@ function counterMet(when: Record<string, number | string> | undefined, f: Featur
 /**
  * advice + features -> decision. `available` = policy models that have credentials right now.
  * `payback` tells whether a switch from `current` to a candidate pays back before the task ends.
+ * `callUsd` is the estimated cost of the next call on a candidate; without it the ceiling is not checked.
  */
 export function applyPolicy(
 	p: Policy,
@@ -106,6 +112,7 @@ export function applyPolicy(
 	current: string | undefined,
 	available: Set<string>,
 	payback: (candidate: string) => boolean,
+	callUsd?: (candidate: string) => number,
 ): Decision {
 	const fired: string[] = [];
 	const unmet: string[] = [];
@@ -124,10 +131,11 @@ export function applyPolicy(
 	let troubled = false;
 	for (const r of p.step_up) {
 		if (counterMet(r.when, f)) {
+			if (r.trouble === false && curTier === strongest) continue; // nowhere to move, and not a reason to think harder
 			target = Math.max(target, r.to_tier !== undefined ? resolve(r.to_tier) : (curTier ?? 0) + (r.by_tiers ?? 1));
 			fired.push(r.id);
 			steppedUp = true;
-			if (r.to_tier === undefined) troubled = true;
+			if (r.to_tier === undefined && r.trouble !== false) troubled = true;
 		}
 	}
 	if (!steppedUp) {
@@ -140,11 +148,13 @@ export function applyPolicy(
 	}
 
 	let floorTier = -1;
+	let pathFloor = -1; // the part of it that protects sensitive code: no limit goes below this
 	for (const fl of p.floors) {
 		const byPath = f.pathsTouched.some((path) => fl.re?.some((re) => re.test(path)));
 		const byPhase = fl.phase !== undefined && fl.phase === f.phase;
 		if (byPath || byPhase) {
 			floorTier = Math.max(floorTier, resolve(fl.min_tier));
+			if (byPath) pathFloor = Math.max(pathFloor, resolve(fl.min_tier));
 			fired.push(fl.id);
 		}
 	}
@@ -174,12 +184,23 @@ export function applyPolicy(
 		else if (p.no_switch.some((r) => r.id === "HOLD-NO-PAYBACK") && !payback(pick.id)) hold("HOLD-NO-PAYBACK");
 	}
 
+	// Cost ceiling. If the next call on the chosen model would take the task past it, use the cheapest
+	// model that the sensitive-path floors allow. This beats FLOOR-WORK-PHASE and the holds: a ceiling
+	// that gives way whenever work is under way is not a ceiling. The task goes on, on a cheaper model.
+	const ceiling = p.limits?.cost_ceiling_per_task_usd;
+	const capped = ceiling !== undefined && callUsd !== undefined && f.spentUsd + callUsd(pick.id) > ceiling;
+	if (capped) {
+		const least = pool.find((m) => m.tier >= pathFloor) ?? pool[pool.length - 1];
+		if (least.tier < pick.tier) pick = least;
+		fired.push("LIMIT-COST-CEILING");
+	}
+
 	// Effort. Changing a model drops its cache and its thinking; on models that take a per-message
-	// effort marker (Sonnet 5.5 and Haiku 5.5 in Pi 1.8) changing effort keeps both (eval/smoke/observations/haiku_effort).
+	// effort marker (Opus 5.5 and Haiku 5.5 in Pi 1.8) changing effort keeps both (eval/smoke/observations/haiku_effort).
 	// So a step-up signal on the strongest model raises effort instead, and effort returns to the
 	// default as soon as no step-up rule fires.
 	let effort = p.effort?.default ?? "session";
-	if (p.effort && troubled && pick.tier === strongest && curTier === strongest) {
+	if (p.effort && troubled && !capped && pick.tier === strongest && curTier === strongest) {
 		effort = p.effort.on_step_up_at_strongest;
 		fired.push("UP-EFFORT");
 	} else if (p.effort && f.lastEffort === p.effort.on_step_up_at_strongest && effort !== f.lastEffort) {

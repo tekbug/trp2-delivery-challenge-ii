@@ -21,6 +21,7 @@ const yamlRules: Record<string, any>[] = [
 	...raw.step_up,
 	...raw.step_down,
 	...raw.no_switch,
+	...(raw.limits?.rules ?? []),
 	...(raw.effort?.rules ?? []),
 ];
 // Level 2 rules act when a session is about to end, not in applyPolicy(); anti_patterns.test.ts fires them.
@@ -54,6 +55,8 @@ test("POLICY.md names no rule that nothing defines", () => {
 test("POLICY.md's model table and pinned model match policy.yaml", () => {
 	for (const m of raw.models) assert.ok(doc.includes(`| ${m.tier} | \`${m.id}\``), `model ${m.id} at tier ${m.tier} missing from POLICY.md`);
 	assert.ok(doc.includes(`(v${raw.version})`), `POLICY.md does not say version ${raw.version}`);
+	assert.ok(doc.includes(`| Cost ceiling per task | $${raw.limits.cost_ceiling_per_task_usd} |`), "POLICY.md has a different cost ceiling");
+	assert.ok(doc.includes(`| Latency target per call | ${raw.limits.latency_target_per_call_s} seconds |`), "POLICY.md has a different latency target");
 });
 
 // ---- every rule fires in some scenario ----
@@ -81,6 +84,8 @@ const f = (over: Partial<Features> = {}): Features => ({
 	switches: 0,
 	turnsSinceSwitch: 10,
 	pathsTouched: [],
+	spentUsd: 0,
+	slowCallsInARow: 0,
 	...over,
 });
 const fires = (advice: Advice, feat: Features, current: string, payback = true) => applyPolicy(policy, advice, feat, current, all, () => payback).fired;
@@ -95,6 +100,8 @@ const scenarios: Record<string, () => string[]> = {
 	"UP-FAILED-COMMANDS": () => fires(advise(0), f({ failedCommandsInARow: 3 }), ids[0]),
 	"UP-NO-PROGRESS": () => fires(advise(0), f({ turnsWithoutProgress: 5 }), ids[0]),
 	"UP-SAME-REGION": () => fires(advise(0), f({ maxSameRegionEdits: 3 }), ids[0]),
+	"UP-SLOW-CALLS": () => fires(advise(0), f({ slowCallsInARow: 2 }), ids[0]),
+	"LIMIT-COST-CEILING": () => applyPolicy(policy, advise(strongest), f({ spentUsd: 1.95 }), ids[strongest], all, () => true, () => 0.1).fired,
 	"UP-EFFORT": () => fires(advise(strongest), f({ phase: "working", exploring: false, currentTier: strongest, failingTestRunsInARow: 2 }), ids[strongest]),
 	"DOWN-EFFORT": () => fires(advise(strongest), f({ phase: "working", exploring: false, currentTier: strongest, lastEffort: "high" }), ids[strongest]),
 	"DOWN-GREEN-AND-COLD": () => fires(advise(strongest), f(atStrongestVerified), ids[strongest]),

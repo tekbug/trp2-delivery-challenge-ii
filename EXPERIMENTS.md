@@ -7,7 +7,7 @@ was run, what it can show and what it cannot. Numbers come from `runs/` (A, B an
 ## E0. Thinking level `medium` for A and Best (decided Fri 11 Dec)
 
 - **Evidence:** config A at `medium` on the three tuning tasks passed 1 of 3, using 5 calls per task and
-  $0.041 per task on average (`runs/tuning/*/A/`). Sonnet never ran the test suite; it passed the one task
+  $0.041 per task on average (Sonnet 5.5, A's model at the time: `eval/experiments/A-sonnet/tuning/`). Sonnet never ran the test suite; it passed the one task
   where it ran the issue's own example.
 - **Decision:** keep `medium` for A and Best, to save tokens. `high` was not tried.
 - **Effect:** Best's calls on Sonnet are the same calls A makes, so Best shares A's habit of not running
@@ -110,7 +110,8 @@ Anthropic key.
 - **Independence from tuning:** tuning can still change the policy and engine for Best before Best's
   held-out runs, without making A's runs stale.
 
-**Results:** 2 of 5 passed, $0.257 in all (mean $0.051 a task). Collected into `runs/heldout/<task>/A/`.
+**Results:** 2 of 5 passed, $0.257 in all (mean $0.051 a task). Kept in `eval/experiments/A-sonnet/heldout/`. A is
+now Opus 5.5, so these runs are not A's results any more (E7).
 
 | Task | Result | Cost | Calls | Agent time |
 | --- | --- | --- | --- | --- |
@@ -322,3 +323,27 @@ limit on it. Setup is not counted in the agent's time.
   "matches how the upstream fix handles it". The block cannot prevent that and the check cannot see it.
 - **Documentation and new packages.** The agent can no longer read the web or install packages. No Sonnet
   run did either, apart from the copier one above.
+
+## E7. Back to the interim's models: Flint, Haiku 5.5, Opus 5.5 (Sat 12 Dec, 13:15 EAT)
+
+**Why:** the interim world (`interim/world/WORLD.md`) runs Flint, Haiku, Sonnet and Opus, with Opus 5.5 as the
+strongest model. The final's pool had drifted from it: Flint, Muse Ember and Sonnet. The predictions were
+written for the interim's models, so the final goes back to them. Two things also made the old pool worse:
+- Muse Ember's free version failed 3 of 5 test calls on Saturday morning (one provider was rate-limited, the
+  other does not serve this region).
+- With two free models, most switches had no price in dollars. Flint to Haiku to Opus has one at every step.
+
+**What changed (policy v0.6.0):**
+
+| | Before | Now |
+| --- | --- | --- |
+| Tier 0, B | Flint 1.1, OpenRouter free tier | the same |
+| Tier 1 | Muse Ember 1.1, free | Claude Haiku 5.5 |
+| Tier 2, A | Claude Sonnet 5.5 | Claude Opus 5.5 |
+| Switch-audit judge | Claude Opus 5.5 | Gemini 4 Neon (Opus is now in the pool, so it cannot judge itself) |
+| Limits | none | the interim's $2 a task and 60 s a call, enforced by the router |
+
+**Known problem with this change:** it was made **after** A's held-out results on Sonnet were known (2 of 5
+passed). No held-out run of B or Best had been made. The reason for the change was the interim, not those
+results, but a reader cannot verify that, so KNOWN_GAPS.md says it too. The Sonnet runs are kept in
+`eval/experiments/A-sonnet/`; A runs again on Opus, this time with upstream blocked like B and Best.

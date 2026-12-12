@@ -27,7 +27,10 @@ export interface Features {
 	switches: number;
 	turnsSinceSwitch: number;
 	pathsTouched: string[];
-	/** Times a model below the strongest ended the run before the work was verified (UP-EARLY-STOP). */
+	/** Dollars spent on this task so far, sub-tasks included. */
+	spentUsd: number;
+	/** Calls in a row on the current model that took longer than the policy's latency target. */
+	slowCallsInARow: number;
 }
 
 export interface Advice {

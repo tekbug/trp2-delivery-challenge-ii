@@ -4,13 +4,13 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
-# v0.5.0 adds level-2 routing: SUBTASK-EARLY-STOP hands the task to the strongest model in a fresh
-# context with a written spec (it replaces v0.4.0's UP-EARLY-STOP, which added a message to the session).
-# v0.4.0 made every hold one-way (it never blocks a move to a stronger model).
-# v0.3.0 was the cloud pool, before tuning, with Claude Sonnet 5.5 as the strongest model. The tier order of the two free models and the numbers
-# in the rules below are guesses until the tuning runs; v1.0.0 is frozen after tuning, before the
-# held-out runs. A floor that no allowed model can meet is recorded as unmet (FLOOR-UNMET) rather
-# than silently ignored.
+# v0.6.0 goes back to the interim's models: Flint (free), Haiku 5.5, and Opus 5.5 as the strongest. It also
+# brings back the interim's two limits, $2 a task and 60 seconds a call, now enforced by the code
+# (LIMIT-COST-CEILING, UP-SLOW-CALLS).
+# v0.5.0 added level-2 routing: SUBTASK-EARLY-STOP hands the task to the strongest model in a fresh
+# context with a written spec. v0.4.0 made every hold one-way (it never blocks a move to a stronger model).
+# v1.0.0 is frozen after tuning, before the held-out runs. A floor that no allowed model can meet is
+# recorded as unmet (FLOOR-UNMET) rather than silently ignored.
 #
 # The idea in one paragraph: when the router changes model, the new model does not see the old
 # model's reasoning. It sees the task, the commands that were run and their output, and whatever
@@ -18,23 +18,33 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.5.0
-effective: 2026-12-11
+version: 0.6.0
+effective: 2026-12-12
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
 models:
   - id: openrouter/recursive/flint-v1.1:free
     tier: 0
-    note: Flint 1.1 through OpenRouter's free tier. No charge; 1,000 free requests a day across both free models.
-  - id: openrouter/meta/muse-ember-1.1:free
+    note: Flint 1.1 through OpenRouter's free tier. No charge; 1,000 free requests a day. Configuration B's model.
+  - id: anthropic/claude-haiku-5-5
     tier: 1
-    note: Muse Ember 1.1 through OpenRouter's free tier. No charge. Placed above Flint until tuning says otherwise.
-  - id: anthropic/claude-sonnet-5-5
+    note: Claude Haiku 5.5. $0.10 per million input tokens, $0.01 read from cache, $0.125 written to it, $0.50 output; five times that when the prompt is over 100,000 tokens.
+  - id: anthropic/claude-opus-5-5
     tier: 2
-    note: Claude Sonnet 5.5. $2 per million input tokens, $0.10 read from cache, $2.50 written to it, $10 output. Configuration A's model.
+    note: Claude Opus 5.5. $4 per million input tokens, $0.20 read from cache, $5 written to it, $20 output. Configuration A's model.
 
 # What `/route off` pins the session to: the strongest model, so switching routing off never lowers quality.
-when_routing_is_off: anthropic/claude-sonnet-5-5
+when_routing_is_off: anthropic/claude-opus-5-5
+
+# What a task may cost and how long a call may take. The ceiling is far above a normal task, so it only
+# stops a runaway one. Floors for sensitive paths still hold when it is reached; the work continues on a
+# cheaper model. Calls slower than the target count toward UP-SLOW-CALLS.
+limits:
+  cost_ceiling_per_task_usd: 2
+  latency_target_per_call_s: 60
+  rules:
+    - id: LIMIT-COST-CEILING
+      why: The next call would take the task past the ceiling, so it runs on the cheapest model the sensitive-path floors allow.
 
 # Minimum tier for sensitive code and for sensitive work, whatever the engine suggests and whatever
 # the task text says.
@@ -77,10 +87,15 @@ step_up:
     when: { edits_to_same_region: 3 }
     by_tiers: 1
     why: The same part of a file was edited three times.
+  - id: UP-SLOW-CALLS
+    when: { slow_calls_in_a_row: 2 }
+    by_tiers: 1
+    trouble: false          # slow is not stuck: it moves the work but never raises effort
+    why: Two calls in a row took longer than the latency target, so the next tier takes over.
 
 # How hard the model thinks. Changing effort on the strongest model keeps its cache and its earlier
 # reasoning; changing model loses both. Measured on Haiku 5.5, which takes the same per-message
-# effort marker as Sonnet 5.5 in Pi 1.8: eval/smoke/observations/haiku_effort.
+# effort marker as Opus 5.5 in Pi 1.8: eval/smoke/observations/haiku_effort.
 effort:
   default: session          # the level Pi was started with, the same as configuration A
   on_step_up_at_strongest: high

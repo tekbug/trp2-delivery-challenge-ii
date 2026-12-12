@@ -9,7 +9,7 @@ import { applyPolicy, loadPolicy } from "../src/policy.ts";
 
 const policy = loadPolicy(fileURLToPath(new URL("../policy.yaml", import.meta.url)));
 const all = new Set(policy.models.map((m) => m.id));
-const STRONGEST = "anthropic/claude-sonnet-5-5";
+const STRONGEST = "anthropic/claude-opus-5-5";
 const FLINT = "openrouter/recursive/flint-v1.1:free";
 
 const f = (over: Partial<Features> = {}): Features => ({

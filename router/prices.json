@@ -66,7 +66,7 @@
       "cache": {
         "kind": "explicit",
         "ttl_s": 300,
-        "note": "5-minute cache written by Pi's cache_control markers; minimum cacheable prefix 512 tokens. Prompts over 100K tokens cost 5x every price (long_context); Pi 1.8.0's catalogue has the same tiers. The router's estimates ignore the step: Haiku left the pool in policy v0.3.0."
+        "note": "5-minute cache written by Pi's cache_control markers; minimum cacheable prefix 512 tokens. Prompts over 100K tokens cost 5x every price (long_context); Pi 1.8.0's catalogue has the same tiers. The router's estimates apply the step (router/src/cost.ts)."
       },
       "latency": {
         "prefill_tps": null,
@@ -135,6 +135,25 @@
         "load_s": null
       },
       "source": "Anthropic list prices (claude-api skill: models.md and model-migration.md, Migrating to Claude Sonnet 5.5), matching Pi 1.8.0's catalogue entry; read 2026-12-10."
+    },
+    "anthropic/claude-opus-5-5": {
+      "usd": {
+        "input": 4,
+        "output": 20,
+        "cacheRead": 0.2,
+        "cacheWrite": 5
+      },
+      "cache": {
+        "kind": "explicit",
+        "ttl_s": 300,
+        "note": "5-minute cache written by Pi's cache_control markers. No long-context price step (1M context at one price)."
+      },
+      "latency": {
+        "prefill_tps": null,
+        "decode_tps": null,
+        "load_s": null
+      },
+      "source": "Anthropic list prices, matching Pi 1.8.0's catalogue entry and OpenRouter's models list; read 2026-12-12."
     }
   }
 }

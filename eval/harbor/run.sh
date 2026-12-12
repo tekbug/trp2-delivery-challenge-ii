@@ -7,13 +7,13 @@
 # configs (all run Pi 1.8.0; all but smoke-stock load the copperline router):
 #   smoke-stock    Harbor's own Pi agent on local Flint (llama-server), no router. Checks Harbor alone.
 #   smoke-routed   router/auto over the local pool (qwen3-0.6b tier 0, Flint tier 1). No cost, no quota.
-#   A              pinned to anthropic/claude-sonnet-5-5, router observing
+#   A              pinned to anthropic/claude-opus-5-5, router observing
 #   B              pinned to openrouter/recursive/flint-v1.1:free, router observing
 #   best           router/auto with router/policy.yaml
 #   B-local        pinned to local Flint (llama-server), router observing, eval/tuning-local pool
 #   best-local     router/auto over eval/tuning-local (qwen3-0.6b, local Flint, Sonnet 5.5)
-#                  B-local and best-local stand in for B and best until the OpenRouter credit is in;
-#                  tuning only, never held-out (EXPERIMENTS.md, E1).
+#                  B-local and best-local stood in for B and best until the OpenRouter credit came;
+#                  tuning only, never held-out (EXPERIMENTS.md, E1). They keep the pool they ran with.
 #   oracle         Harbor's oracle agent: applies the task's reference fix, no model. Shows whether a task
 #                  can pass in this environment at all (EXPERIMENTS.md, E5).
 #
@@ -68,7 +68,7 @@ smoke-routed)
 		COPPERLINE_MODELS=eval/smoke/models.local.json
 	exec harbor run "${src[@]}" "${ours[@]}" -m router/auto "${common[@]}" "$@" ;;
 A)
-	exec harbor run "${src[@]}" "${ours[@]}" -m anthropic/claude-sonnet-5-5 "${common[@]}" "$@" ;;
+	exec harbor run "${src[@]}" "${ours[@]}" -m anthropic/claude-opus-5-5 "${common[@]}" "$@" ;;
 B)
 	exec harbor run "${src[@]}" "${ours[@]}" -m openrouter/recursive/flint-v1.1:free "${common[@]}" "$@" ;;
 best)

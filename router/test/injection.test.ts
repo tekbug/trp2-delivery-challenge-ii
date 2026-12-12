@@ -12,7 +12,7 @@ import { newState, onToolCall, onToolResult, onTurnEnd, phaseOf, type SessionSta
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const policy = loadPolicy(here("../policy.yaml"));
-const STRONGEST = "anthropic/claude-sonnet-5-5";
+const STRONGEST = "anthropic/claude-opus-5-5";
 const FLINT = "openrouter/recursive/flint-v1.1:free";
 const all = new Set(policy.models.map((m) => m.id));
 const ok = () => true;

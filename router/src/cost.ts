@@ -8,6 +8,8 @@ export interface PriceEntry {
 	usd: { input: number; output: number; cacheRead: number; cacheWrite: number };
 	cache: { kind: "explicit" | "implicit" | "kv-prefix"; ttl_s: number | null; note?: string };
 	latency?: { prefill_tps: number | null; decode_tps: number | null; load_s: number | null };
+	/** Every price is multiplied when the prompt is longer than this (Haiku 5.5: 5x above 100K tokens). */
+	long_context?: { above_tokens: number; multiplier: number };
 	source: string;
 }
 export type PriceTable = Record<string, PriceEntry>;
@@ -36,6 +38,7 @@ export function isWarm(model: string, s: SessionState, nowMs: number, prices: Pr
  *   warm:               P·cacheRead + n·cacheWrite + o·output
  *   cold, explicit:     (P+n)·cacheWrite + o·output        (the whole prefix is written again)
  *   cold, implicit:     (P+n)·input + o·output
+ * All of it times the long-context multiplier when the prompt (P+n) is past the model's price step.
  * Seconds (local models): prefill of the uncached tokens + decode, plus a load when cold.
  */
 export function estimateCall(model: string, warm: boolean, P: number, n: number, o: number, prices: PriceTable, resident = true): CallEstimate {
@@ -48,6 +51,7 @@ export function estimateCall(model: string, warm: boolean, P: number, n: number,
 		if (warm) usd = (P * p.usd.cacheRead + n * p.usd.cacheWrite + o * p.usd.output) / M;
 		else if (p.cache.kind === "implicit") usd = ((P + n) * p.usd.input + o * p.usd.output) / M;
 		else usd = ((P + n) * p.usd.cacheWrite + o * p.usd.output) / M;
+		if (p.long_context && P + n > p.long_context.above_tokens) usd *= p.long_context.multiplier;
 	}
 	let s: number | null = null;
 	const lat = p?.latency;

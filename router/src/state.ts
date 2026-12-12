@@ -27,6 +27,8 @@ export interface SessionState {
 	/** Growth of the prompt between the last two calls (new tokens per call). */
 	lastDeltaTokens: number;
 	lastOutputTokens: number;
+	/** Calls in a row on the current model slower than the policy's latency target. */
+	slowCallsInARow: number;
 	switches: number;
 	turnsSinceSwitch: number;
 	failedCommandsInARow: number;
@@ -77,6 +79,7 @@ export function newState(sessionId: string): SessionState {
 		prefixTokens: 0,
 		lastDeltaTokens: 0,
 		lastOutputTokens: 0,
+		slowCallsInARow: 0,
 		switches: 0,
 		turnsSinceSwitch: 0,
 		failedCommandsInARow: 0,
