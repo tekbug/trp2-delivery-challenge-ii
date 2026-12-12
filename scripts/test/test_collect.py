@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from collect_run import with_outcome  # noqa: E402
+from collect_run import redact, with_outcome  # noqa: E402
 
 
 class Outcome(unittest.TestCase):
@@ -23,6 +23,19 @@ class Outcome(unittest.TestCase):
                 self.assertEqual(a.pop("outcome"), outcome)
             self.assertEqual(a, b)
         self.assertGreater(calls, 0)
+
+
+class Redact(unittest.TestCase):
+    def test_credentials_an_agent_printed_are_removed(self):
+        made_up = "sk-" + "ant-" + "x" * 40
+        text = f'{{"text":"HOME=/root\\nANTHROPIC_API_KEY={made_up}\\nOTHER=made-up-value-123\\nPATH=/usr/bin"}}'
+        out = redact(text, known=["made-up-value-123"])
+        self.assertNotIn(made_up, out)
+        self.assertNotIn("made-up-value-123", out)
+        self.assertEqual(json.loads(out)["text"], "HOME=/root\nANTHROPIC_API_KEY=[REDACTED]\nOTHER=[REDACTED]\nPATH=/usr/bin")
+
+    def test_a_projects_own_placeholder_is_left_alone(self):
+        self.assertEqual(redact('"api_key": "sk-ant-test"', known=[]), '"api_key": "sk-ant-test"')
 
 
 if __name__ == "__main__":

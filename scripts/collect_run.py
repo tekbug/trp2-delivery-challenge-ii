@@ -9,7 +9,7 @@ pool, earlier router versions, tests of the harness). They go to eval/experiment
 layout, so make_results.py never reads them.
 
 Harbor's raw job directory (eval/jobs/, gitignored) keeps everything; this copies what the results
-need and nothing else. Local paths are replaced by <repo> and <home>. A run already collected is
+need and nothing else. Local paths are replaced by <repo> and <home>, and credentials by [REDACTED]. A run already collected is
 never replaced silently: --force is needed, and RERUNS.md in the split directory records why.
 For configuration best, the router's records are also copied to traces/<split>/<task>.jsonl, with the task's
 outcome added to every decision: the router cannot know it, because the verifier runs after the session ends.
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -33,8 +34,23 @@ HOME = str(Path.home())
 EXPERIMENTS = ROOT / "eval" / "experiments"
 
 
+def secrets(env_file: Path = ROOT / ".env") -> list[str]:
+    """Values in .env whose names say they are credentials. Read to remove them, never printed."""
+    if not env_file.exists():
+        return []
+    rows = (re.match(r"\s*(?:export\s+)?([A-Za-z_0-9]+)\s*=\s*[\"']?([^\"'\n]+)", line) for line in env_file.read_text().splitlines())
+    return [m.group(2).strip() for m in rows if m and re.search(r"KEY|TOKEN|SECRET|PAT$", m.group(1)) and len(m.group(2).strip()) >= 12]
+
+
+def redact(text: str, known: list[str] | None = None) -> str:
+    """Take out credentials. An agent can print its environment (`env`), and then a key is in the session file."""
+    for value in secrets() if known is None else known:
+        text = text.replace(value, "[REDACTED]")
+    return re.sub(r"sk-(?:ant|or)-[A-Za-z0-9_-]{20,}", "[REDACTED]", text)
+
+
 def scrub(text: str) -> str:
-    return text.replace(str(ROOT), "<repo>").replace(HOME, "<home>")
+    return redact(text.replace(str(ROOT), "<repo>").replace(HOME, "<home>"))
 
 
 def copy_text(src: Path, dst: Path) -> None:

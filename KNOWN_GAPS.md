@@ -75,12 +75,16 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
 22. **Harbor does not count sub-tasks.** A sub-task is a Pi process of its own, so its tokens are in our records and
     not in Harbor's. RESULTS.md shows both.
 
+23. **A secret the agent prints goes to whichever provider serves the next call.** Pi needs the provider keys in its
+    environment, and any command the agent runs can read them. One run printed them (FAILURES.md). Routing makes this
+    worse than a single model would, because the text can reach more than one company. The router does not filter it.
+
 ## The models
 
-23. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
+24. **Flint here is OpenRouter's free tier.** In the interim's world it runs on Copperline's own machines. The free tier
     is slow and has a limit of 1,000 requests a day, so our times say little about Flint on your own hardware.
-24. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
+25. **The interim's pool also had Sonnet 5.5,** between Haiku and Opus. The final leaves it out to keep the pool at
     three.
-25. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
+26. **The switch audit's judge is one model.** Gemini 4 Neon compares steps in an audit of calls made by cheaper
     models. Against our earlier judge, Opus 5.5, it picked the same step on 4 of 6 calls. Its verdicts are an opinion,
     not a measurement.

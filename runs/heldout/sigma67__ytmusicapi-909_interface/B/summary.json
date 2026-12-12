@@ -1,0 +1,43 @@
+{
+  "trial": "sigma67__ytmusicapi-909_interfac__nWJ6Mra",
+  "task": "swe-rebench/sigma67__ytmusicapi-909_interface",
+  "model": "recursive/flint-v1.1:free",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+  "seconds": {
+    "environment_setup": 4.215765,
+    "agent_setup": 7.007895,
+    "agent": 3002.437629,
+    "verifier": 1.850191
+  },
+  "harbor_tokens": {
+    "input": 1779621,
+    "cached": 1436032,
+    "output": 28381,
+    "usd": null
+  },
+  "router": {
+    "calls": 59,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 59,
+        "input": 343589,
+        "cacheRead": 1436032,
+        "cacheWrite": 0,
+        "output": 28381,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 1779621,
+    "cached_tokens": 1436032,
+    "cache_hit_rate": 0.8069313634757064,
+    "output_tokens": 28381,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}
