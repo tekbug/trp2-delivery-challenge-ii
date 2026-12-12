@@ -4,7 +4,8 @@
 // thinking at a switch, so a step up (cheap -> strong) costs little quality: the strong model
 // re-reads the tool results. A step down after the strong model has planned loses the plan. So:
 // read the code on a cheap model, make every edit and diagnosis on the strongest one, and step
-// down only once the tests pass.
+// down only once the tests pass. Finishing a verified change (a last check, the summary) goes to the
+// middle tier, not the cheapest: it costs a fraction of a cent, and the free model is slow.
 
 import type { Advice, Engine, Features } from "./types.ts";
 
@@ -29,7 +30,7 @@ export const rulesEngine: Engine = {
 		}
 		if (f.phase === "verified") {
 			why.push(`verified: tests pass after the last edit (${f.greenTurnsInARow} green turns)`);
-			return { tier: 0, effort: "low", confidence: 0.6, why };
+			return { tier: 1, effort: "low", confidence: 0.6, why };
 		}
 		why.push(`exploring: reading the code (${f.exploringTurns} turns so far)`);
 		return { tier: 0, effort: "low", confidence: 0.6, why };

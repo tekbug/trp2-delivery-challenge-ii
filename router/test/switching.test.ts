@@ -148,3 +148,30 @@ test("rule coverage: every rule id the policy code names is defined in policy.ya
 	for (const id of named) assert.ok(yaml.includes(`id: ${id}`), `${id} is in the code but not in policy.yaml`);
 	assert.ok(named.has("UP-EFFORT") && named.has("DOWN-EFFORT"));
 });
+
+test("a verified change steps down to the middle tier once the cache is cold, even mid-sequence; a warm cache keeps the model", () => {
+	const at = (over: Partial<Features>) => {
+		const feat = f({ phase: "verified", currentTier: 2, reason: "continuation", ...over });
+		return applyPolicy(policy, rulesEngine.suggest(feat) as Advice, feat, STRONGEST, all, ok);
+	};
+	assert.equal(at({ cache: "cold" }).model, MIDDLE);
+	const warm = at({ cache: "warm" });
+	assert.equal(warm.model, STRONGEST);
+	assert.ok(warm.fired.includes("HOLD-MID-TOOL-SEQUENCE"));
+	// an untested change never steps down, cold or not; nor does one whose tests just failed
+	assert.equal(at({ cache: "cold", phase: "working" }).model, STRONGEST);
+});
+
+test("a test failure hidden by a pipe still counts as a failure, and never as verified", () => {
+	const s = newState("piped");
+	onToolResult(s, "edit", { path: "src/a.py", edits: [{ oldText: "x", newText: "y" }] }, false, "ok");
+	onToolResult(s, "bash", { command: "pytest -q tests | tail -3" }, false, "FAILED tests/test_a.py::test_x\n2 failed, 41 passed in 3.1s");
+	assert.equal(phaseOf(s), "working");
+	assert.equal(s.failingTestRunsInARow, 1);
+	onToolResult(s, "bash", { command: "pytest -q tests | tail -3" }, false, "41 passed, 3 xfailed, 2 warnings in 3.0s");
+	assert.equal(phaseOf(s), "verified");
+	onToolResult(s, "bash", { command: "node --test | tail -4" }, false, "ℹ pass 40\nℹ fail 2");
+	assert.equal(phaseOf(s), "working");
+	onToolResult(s, "bash", { command: "node --test | tail -4" }, false, "ℹ pass 42\nℹ fail 0");
+	assert.equal(phaseOf(s), "verified");
+});

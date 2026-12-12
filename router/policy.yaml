@@ -4,6 +4,8 @@
 # The decision engine only gives advice. This file decides. Every rule has an ID, and each
 # decision record names the rules that fired, so any decision can be traced back to a line here.
 #
+# v0.7.0 lets a verified task step down mid-run once the cache is cold (HOLD-MID-TOOL-SEQUENCE used to block
+# every step down in a run with one prompt; EXPERIMENTS.md, E7).
 # v0.6.0 goes back to the interim's models: Flint (free), Haiku 5.5, and Opus 5.5 as the strongest. It also
 # brings back the interim's two limits, $2 a task and 60 seconds a call, now enforced by the code
 # (LIMIT-COST-CEILING, UP-SLOW-CALLS).
@@ -18,7 +20,7 @@
 # makes every change and works out every failure. When the strongest model needs more help, it
 # thinks harder rather than handing over, because that keeps everything it has seen.
 
-version: 0.6.0
+version: 0.7.0
 effective: 2026-12-12
 
 # The only models the router may use. Tier 0 is the cheapest; higher tiers are stronger and dearer.
@@ -120,7 +122,8 @@ no_switch:
   - id: HOLD-NO-PAYBACK
     why: Stay when the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends.
   - id: HOLD-MID-TOOL-SEQUENCE
-    why: Do not move down between a tool call and its follow-up.
+    when: { cache: warm }
+    why: Do not move down between a tool call and its follow-up while the cache is warm. Once it is cold there is no cache left to protect.
   - id: HOLD-MIN-DWELL
     min_turns_between_switches: 3
     why: At least three turns on a model before switching again, so the router cannot flip back and forth.

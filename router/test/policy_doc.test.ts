@@ -105,7 +105,7 @@ const scenarios: Record<string, () => string[]> = {
 	"UP-EFFORT": () => fires(advise(strongest), f({ phase: "working", exploring: false, currentTier: strongest, failingTestRunsInARow: 2 }), ids[strongest]),
 	"DOWN-EFFORT": () => fires(advise(strongest), f({ phase: "working", exploring: false, currentTier: strongest, lastEffort: "high" }), ids[strongest]),
 	"DOWN-GREEN-AND-COLD": () => fires(advise(strongest), f(atStrongestVerified), ids[strongest]),
-	"HOLD-MID-TOOL-SEQUENCE": () => fires(advise(strongest), f({ ...atStrongestVerified, reason: "continuation" }), ids[strongest]),
+	"HOLD-MID-TOOL-SEQUENCE": () => fires(advise(1), f({ ...atStrongestVerified, cache: "warm", reason: "continuation" }), ids[strongest]),
 	"HOLD-MIN-DWELL": () => fires(advise(strongest), f({ ...atStrongestVerified, switches: 1, turnsSinceSwitch: 1 }), ids[strongest]),
 	"HOLD-MAX-SWITCHES": () => fires(advise(strongest), f({ ...atStrongestVerified, switches: 4 }), ids[strongest]),
 	"HOLD-NO-PAYBACK": () => applyPolicy(policy, advise(strongest), f({ ...atStrongestVerified, cache: "cold" }), ids[strongest], all, () => false).fired,

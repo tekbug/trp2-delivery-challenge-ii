@@ -19,7 +19,8 @@ interface EffortPolicy {
 	on_step_up_at_strongest: string;
 	why?: string;
 }
-interface NoSwitch { id: string; why?: string; min_turns_between_switches?: number; max_switches_per_task?: number }
+/** `when`: the rule holds only while this is true (for example, while the cache is warm). */
+interface NoSwitch { id: string; why?: string; when?: Record<string, number | string>; min_turns_between_switches?: number; max_switches_per_task?: number }
 /**
  * Level 2. A sub-task gets a fresh context and a written spec, never the parent's history.
  * `trigger: early_stop`: a model below `to_tier` ended its turn (no tool call; finished or cut off at
@@ -178,7 +179,8 @@ export function applyPolicy(
 		};
 		const dwell = p.no_switch.find((r) => r.min_turns_between_switches !== undefined);
 		const maxSw = p.no_switch.find((r) => r.max_switches_per_task !== undefined);
-		if (f.reason === "continuation" && p.no_switch.some((r) => r.id === "HOLD-MID-TOOL-SEQUENCE")) hold("HOLD-MID-TOOL-SEQUENCE");
+		const midSequence = p.no_switch.find((r) => r.id === "HOLD-MID-TOOL-SEQUENCE");
+		if (f.reason === "continuation" && midSequence && (!midSequence.when || counterMet(midSequence.when, f))) hold(midSequence.id);
 		else if (dwell && f.switches > 0 && f.turnsSinceSwitch < (dwell.min_turns_between_switches ?? 0)) hold(dwell.id);
 		else if (maxSw && f.switches >= (maxSw.max_switches_per_task ?? Infinity)) hold(maxSw.id);
 		else if (p.no_switch.some((r) => r.id === "HOLD-NO-PAYBACK") && !payback(pick.id)) hold("HOLD-NO-PAYBACK");

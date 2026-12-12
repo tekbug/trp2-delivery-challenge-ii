@@ -160,6 +160,13 @@ export function switchLosses(s: SessionState, to: string, warmPrefixTokens: numb
 
 const TEST_COMMAND = /\b(pytest|py\.test|tox|nox|unittest|npm (run )?test|yarn test|pnpm test|jest|vitest|mocha|go test|cargo test|mvn test|node --test|gradle test|make test|rspec|phpunit)\b/;
 
+/**
+ * A failure in a test run's own summary: "2 failed", "FAILED (errors=1)", "fail 3". Agents often pipe tests
+ * through tail or grep, and the pipe's exit code hides the failure. Text can only count as a failure, never as
+ * a pass, so nothing a repository prints can make a change look verified.
+ */
+const TEST_FAILURE = /\b[1-9]\d* (?:failed|failures?|errors?)\b|\bFAILED\b|\bfail(?:ed|ures)?[ =:]+[1-9]/;
+
 /** Record one finished tool call. Cheap: a few comparisons and one map update. */
 export function onToolResult(s: SessionState, toolName: string, input: Record<string, unknown>, isError: boolean, text: string): void {
 	const startWork = () => {
@@ -189,7 +196,11 @@ export function onToolResult(s: SessionState, toolName: string, input: Record<st
 		}
 		if (TEST_COMMAND.test(command)) {
 			startWork();
-			if (failed) s.failingTestRunsInARow += 1;
+			if (failed || TEST_FAILURE.test(text)) {
+				s.failingTestRunsInARow += 1;
+				s.testsPassedSinceEdit = false;
+				s.failureThisTurn = true;
+			}
 			else {
 				s.failingTestRunsInARow = 0;
 				s.progressThisTurn = true;

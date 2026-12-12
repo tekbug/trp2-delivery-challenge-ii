@@ -1,6 +1,6 @@
 # Copperline model routing policy
 
-This is the plain-language version of `router/policy.yaml` (v0.6.0). The YAML file is what the
+This is the plain-language version of `router/policy.yaml` (v0.7.0). The YAML file is what the
 router enforces; this page says what each rule does and why. `router/test/policy_doc.test.ts`
 fails if a rule is in one and not the other, if a number here differs from the YAML, or if any
 rule cannot be made to fire.
@@ -123,7 +123,7 @@ blocks a move to a stronger model.
 
 | Rule | Holds the current model when | Why |
 |---|---|---|
-| `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) | A move down in the middle of a sequence hands over half-finished work. |
+| `HOLD-MID-TOOL-SEQUENCE` | the call continues a tool sequence (the model is answering its own tool results) and the cache is warm | A move down in the middle of a sequence hands over half-finished work and throws away a warm cache. When a long command has let the cache expire, the second reason is gone; `FLOOR-WORK-PHASE` still blocks the move until the change is tested. |
 | `HOLD-MIN-DWELL` | fewer than 3 turns since the last switch | The router cannot flip back and forth. |
 | `HOLD-MAX-SWITCHES` | 4 switches have already happened in this task | Each switch loses reasoning and cache; four is enough. |
 | `HOLD-NO-PAYBACK` | the cache is warm and the cheaper model would not win back the cost of rebuilding it before the task ends | Switching would cost more than it saves. |
@@ -183,4 +183,6 @@ in full in a `subtask_start` record.
 ## Changing this policy
 
 Edit `router/policy.yaml` and this page together; the tests keep them in step. The version goes
-to 1.0.0 when tuning ends, and it does not change during the held-out runs.
+to 1.0.0 when tuning ends, before the first held-out run of Best, and does not change after that.
+Configurations A and B are pinned to one model, so no rule here applies to them; their records name
+whichever version was loaded.
