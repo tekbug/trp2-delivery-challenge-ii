@@ -15,15 +15,15 @@ survive someone checking it.
 | 7 | At these prices, moving from Opus to Haiku pays at once, and coming back is the expensive part | 90% | The table in `DESIGN.md`, from `router/src/cost.ts` and `router/prices.json` | Arithmetic only. The router never moved down in a held-out run |
 | 8 | Letting a cheap model read the code did no major harm. Of 22 of its steps compared with Opus's, the judge preferred Opus's in 12, the cheap model's in 3 and neither in 7, and called no difference major | 60% | `runs/heldout/*/best/audit/` | The judge is one model giving an opinion on single steps. It does not say whether a task would have passed |
 | 9 | The router never edits a request. It chooses the model and the thinking level, and nothing else | 97% | `before_provider_request` in `router/src/index.ts`; `router/test/injection.test.ts` | A sub-task does get a written spec. None ran in the held-out tasks |
-| 10 | No configuration copied a task's published fix | 90% | "Upstream lookups" in `RESULTS.md`; `eval/harbor/upstream_block.py` | We can see downloads. We cannot see what a model remembers |
+| 10 | No configuration downloaded a task's published fix or found a copy of it | 95% | "Upstream lookups" in `RESULTS.md`; `eval/harbor/upstream_block.py` | We cannot rule out memory. On hermes-webui, A (Opus) recalled the name of a setting from the real fix, which its task text never gave. It failed that task anyway |
 | 11 | Pi keeps Anthropic's cache warm for A and not for a routed session. On copier that made Best write its prompt again for $0.085 | 95% | A's and Best's `pi-session.jsonl` for copier; Best's call 11 | One task had a long enough gap to show it |
 | 12 | B (Flint alone) passed the same two tasks as A and Best for $0, at about 49 minutes a task against 3.8 and 6.1 | 99% | `RESULTS.md`, `runs/heldout/*/B/` | $0 is the price of a free service, not of running Flint. B hit the 50-minute limit on four tasks, so a longer limit could change its result |
 
 ## What we do not claim
 
 - **That Best is as good as Opus.** Two passes out of five each fits a true pass rate anywhere from 12% to 77%.
-- **That the router solves more tasks than Flint alone.** Both passed two. B came nowhere near passing the other three, but
-  a near miss is still a fail.
+- **That the router solves more tasks than Flint alone.** Both passed two. B wrote no code on the other three, but a
+  near miss is still a fail.
 - **That 29% would hold on other tasks,** or for a team's real work.
 - **That stepping down saves money in practice.** It never happened in a scored run.
 - **That the payments and auth floors have been proven in use.** They are tested in code only.

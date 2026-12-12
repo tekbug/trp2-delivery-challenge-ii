@@ -14,7 +14,9 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
    nothing, and five tasks cannot separate two pass rates unless they are far apart.
 3. **One held-out task cannot pass here.** `sigma67__ytmusicapi-909_interface` fails even with the project's own fix,
    because its tests call the live YouTube Music service (`eval/oracle/`). It stays in every table. RESULTS.md also
-   gives the pass rate without it.
+   gives the pass rate without it. A second task, `nesquena__hermes-webui-330_interface`, cannot be passed from its text
+   alone: its "Interface" section is empty in the dataset, and that section names the setting the tests check. The project's
+   own fix passes, because it knows the name.
 4. **`HELDOUT.md` was reformatted.** The introduction and links were changed after the list was first committed. The
    five ids and their order were not. The list as we received it is in commit `5e30792`.
 5. **Runs overlapped.** Up to four trials ran at once on one laptop, on emulated `amd64` images. This makes
@@ -24,7 +26,9 @@ What we know is missing, untested or weaker than it looks. Each entry says what 
    had downloaded the real fixes from GitHub and PyPI (EXPERIMENTS.md, E6). A published SWE-rebench score allows the
    open internet, so ours are not comparable with one.
 7. **The block cannot stop a model remembering a fix** from its training. These are public repositories with public
-   fixes. Our check looks for downloads and cannot see this.
+   fixes. Our check looks for downloads and cannot see this. It did happen: on hermes-webui, A searched for
+   `SKIP_ONBOARDING` before anything had mentioned it, and wrote that it seemed "to recall an upstream variable". A failed
+   that task anyway.
 8. **Each trial got 4 GB of memory,** where the tasks ask for 8 GB, because the machine has 8 GB for all containers.
    A's process on copier was killed (exit code 137) during its own full test run, after its fix was written. We did not
    establish why. The fix passed, but A's cost and time there are a little lower than a finished run's would be.

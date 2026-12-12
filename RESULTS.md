@@ -12,12 +12,27 @@ is Flint 1.1 on every call, and **Best** is the router (`router/auto`, `rules` e
   also cost 10% more.
 - **B passed the same two tasks for $0, so on passes and dollars alone it beats both.** It paid in time: about 49 minutes
   a task, against 3.8 for A and 6.1 for Best. It hit the 50-minute limit on four tasks of five (on fusesoc the fix was
-  already in place). On the three tasks that nobody passed, B's change passed none of the 32 target tests, A's 27 and
-  Best's 28.
+  already in place). On the three tasks that nobody passed, B never changed any code: it was still reading when its time ran
+  out. A and Best wrote a fix each time, and passed 27 and 28 of the 32 target tests.
 - **These runs do not show that the router solves more tasks than Flint alone.**
 - **Five tasks cannot show that Best is as good as A.** Two passes of five fits a true pass rate from 12% to 77%. And the
   same model given the same prompt twice has moved its cost by −38% to +62% (`EXPERIMENTS.md`, E4), so one task's cost
   difference means little.
+
+## Why three tasks failed
+
+Best failed the same three tasks as A, and for nearly the same reasons. Opus wrote the code in both.
+
+| Task | A | Best | B |
+|---|---|---|---|
+| hermes-webui | Skipped the setup wizard whenever chat was ready. The tests want that only when the setting `HERMES_WEBUI_SKIP_ONBOARDING` is on. A also let the setting skip the wizard when chat was not ready. 2 tests that passed before the change now fail | The same first mistake, without the setting. 1 test that passed before now fails | No code written |
+| pyinfra | Gave the jump host the target's timeout (5 s) and not its own (7 s). It also left out a `timeout=None` that a test checks for. 2 of 3 target tests failed | The same first mistake. 1 of 3 target tests failed | No code written |
+| ytmusicapi | 3 of 25 target tests call the live YouTube Music service, and they fail with the project's own fix too | The same 3 | No code written |
+
+**hermes-webui was not a fair test.** Its task text ends with an empty "Interface" section. The dataset's own record has the
+missing text, and it names the setting the tests check. We sent the text exactly as published, so no model was told the name.
+Together with ytmusicapi, that leaves three tasks that could be passed from what the model was given: each configuration
+passed two of them, and pyinfra is the one that a better fix would have passed.
 
 ## Reading the numbers
 

@@ -11,7 +11,8 @@ pilot, not enough to change what every engineer uses.
 
 ## What we tested
 
-Five real GitHub issues, each judged by the project's own tests. One can't be passed on our test machine by anyone.
+Five real GitHub issues, each judged by the project's own tests. Two were not fair tests: one can't be passed on our
+machine by anyone, and one never names a setting that its tests check.
 
 | | Opus on every call | Flint on every call | The router |
 |---|---|---|---|
@@ -28,8 +29,8 @@ Five real GitHub issues, each judged by the project's own tests. One can't be pa
 - **Cost: one dearer task.** On fusesoc it cost 10% more than Opus alone.
 
 **Why not Flint alone, if it is free?** It passed the same two tasks, so we can't say the router solves more. But it took
-about 49 minutes a task and ran out of time on four of five. On the three tasks nobody passed, its changes passed none of
-the 32 target tests; the router's passed 28. Where nobody is waiting for the result, Flint deserves its own trial.
+about 49 minutes a task and ran out of time on four of five. On the three tasks nobody passed, it never wrote
+a line of code; the router wrote a fix each time. Where nobody is waiting for the result, Flint deserves its own trial.
 
 ## Fix before the pilot
 
