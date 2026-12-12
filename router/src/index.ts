@@ -170,7 +170,9 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 
 			const current = request.previous ? keyOf(request.previous.model) : s.lastModel;
 			const P = s.prefixTokens || roughTokens(request.messages);
-			const n = s.lastDeltaTokens || 1500;
+			// New tokens in the next prompt: at least the last reply, which the prompt now contains. On the first
+			// call the rough count of the messages already is the whole prompt.
+			const n = s.prefixTokens === 0 ? 0 : Math.max(s.lastDeltaTokens, s.lastOutputTokens) || 1500;
 			const o = s.lastOutputTokens || 400;
 			const warm = current ? isWarm(current, s, now, prices) : false;
 			const f = features(request.reason, current, warm, P, now);
@@ -296,7 +298,8 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 		if (recent.length > 20) recent.shift();
 
 		if (firstPrompt === 0) firstPrompt = prompt;
-		if (s.prefixTokens > 0) s.lastDeltaTokens = Math.max(0, prompt - s.prefixTokens);
+		// Two models count the same text differently (Opus about 1.4x Flint), so a difference across a switch is not growth.
+		if (s.prefixTokens > 0 && s.lastModel === id) s.lastDeltaTokens = Math.max(0, prompt - s.prefixTokens);
 		s.prefixTokens = prompt;
 		s.lastOutputTokens = u.output ?? s.lastOutputTokens;
 		s.lastModel = id;

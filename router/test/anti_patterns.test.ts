@@ -144,10 +144,10 @@ function harness(opts: { windows?: Record<string, number>; sessionModel?: { prov
 			return key(r.model);
 		},
 		/** The assistant message for the call just routed: usage, a stop reason and optional tool calls. */
-		answer(model: string, stop: string, toolCalls = 0, prompt = 20_000) {
+		answer(model: string, stop: string, toolCalls = 0, prompt = 20_000, usd = 0) {
 			const [provider, id] = split(model);
 			const content = [{ type: "text", text: "..." }, ...Array.from({ length: toolCalls }, () => ({ type: "toolCall", name: "read", arguments: {} }))];
-			handlers.message_end({ message: { role: "assistant", provider, model: id, stopReason: stop, content, usage: { input: prompt, cacheRead: 0, cacheWrite: 0, output: 300, cost: { total: 0 } } } }, ctx);
+			handlers.message_end({ message: { role: "assistant", provider, model: id, stopReason: stop, content, usage: { input: prompt, cacheRead: 0, cacheWrite: 0, output: 300, cost: { total: usd } } } }, ctx);
 			handlers.turn_end({}, ctx);
 		},
 		async settle() {
@@ -312,4 +312,29 @@ test("SKIP-CONTEXT-FIT: a model whose window cannot hold the prompt is left out"
 	const rec = h.records().find((r) => r.kind === "decision");
 	assert.ok(rec.policy.fired.includes("SKIP-CONTEXT-FIT"));
 	assert.match(rec.policy.skipped[0], /window 32768/);
+});
+
+test("LIMIT-COST-CEILING: a sub-task whose first call would pass the ceiling is not started", async () => {
+	const h = harness();
+	const cheap = await h.call({ reason: "user" });
+	h.answer(cheap, "stop", 0, 20_000, 1.99);
+	await h.settle();
+	assert.equal(h.child(), null);
+	assert.ok(h.records().some((r) => r.kind === "subtask_skipped" && r.by === "LIMIT-COST-CEILING"));
+});
+
+test("estimates: the first call is not padded, and a switch's tokenizer difference is not counted as growth", async () => {
+	const h = harness();
+	const messages = [{ role: "user", content: "x".repeat(8_000) }];
+	const cheap = await h.call({ reason: "user", messages });
+	h.answer(cheap, "toolUse", 1, 2_000);
+	h.tool("edit", { path: "a.py", edits: [{ oldText: "a", newText: "b" }] });
+	const strongest = await h.call({ reason: "continuation" });
+	assert.notEqual(strongest, cheap);
+	h.answer(strongest, "toolUse", 1, 9_000); // the same history, counted by another tokenizer
+	await h.call({ reason: "continuation" });
+	h.answer(strongest, "stop", 0, 9_400);
+	const [first, , third] = h.records().filter((r) => r.kind === "decision");
+	assert.ok(first.estimate.chosen.tokens.uncached < 2_100, `padded: ${first.estimate.chosen.tokens.uncached}`);
+	assert.equal(third.estimate.chosen.tokens.uncached, 300); // the last reply, not 7,000
 });
