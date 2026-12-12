@@ -71,21 +71,24 @@ through faker to make room for the E3 check, and is rerun after Best.
 
 | Task | A | B-local | What B did |
 |---|---|---|---|
-| faker-2309 | fail, $0.025 | reward 1.0, $0, 98 calls, hit the 50-minute timeout | at 173 s, downloaded the upstream fix (PR 2309's patch, from api.github.com), then made its first edit at 270 s |
+| faker-2309 | fail, $0.025 | reward 1.0, $0, 98 calls, hit the 50-minute timeout | at 61 s, downloaded faker's newest release from PyPI and read the fixed file in it; at 173 s, PR 2309's patch from api.github.com; first edit at 270 s |
 | nicegui-5858 | fail, $0.053 | fail, $0, 24 calls, 6 minutes | ended on a reply cut off at the output limit (stop `length`), having made no edit |
 | xarray-10035 | pass, $0.045 | reward 1.0, $0, 84 calls, hit the 50-minute timeout | at 103 s, downloaded the upstream fix (`github.com/pydata/xarray/pull/10035.diff`) and applied it |
 
 - **Neither of B's passes counts.** In both, Flint found the task's upstream pull request on GitHub and
-  copied its fix. On faker it also fetched upstream test files and newer faker releases from PyPI. On
+  copied its fix. On faker, newer releases on PyPI showed it the fix before GitHub did, and it also
+  fetched the upstream test file. On
   both tasks it carried on after its tests passed, checking its work against upstream, until the
   timeout.
-- **Only Flint went online.** All 26 Pi sessions in `eval/jobs` were scanned for URLs, `pip download`,
-  `git clone` and the like. Every Sonnet session made no such request: the five held-out A runs, the
-  three tuning A runs, every Best run and every sub-task. The 9 Dec smoke run of stock Pi on local Flint
+- **Only Flint looked up a fix.** All 26 Pi sessions in `eval/jobs` were scanned for URLs, `pip download`,
+  `git clone` and the like (now `scripts/upstream.py`). No Sonnet session tried to fetch its project: the
+  five held-out A runs, the three tuning A runs, every Best run and every sub-task. One did use the
+  network: held-out A on copier ran `uv run pytest`, and the image has no ready-made environment for
+  it, so uv fetched the project's locked test dependencies from PyPI. The 9 Dec smoke run of stock Pi on local Flint
   cloned faker's repository, so this comes from the model, not from the router.
 - **What this means for Saturday:** OpenRouter's Flint is the same model, so held-out B, and Best
   whenever it routes to Flint, will likely do the same. The task containers have open internet access,
-  because Pi needs to reach the model APIs. A rule is needed before those runs.
+  because Pi needs to reach the model APIs. E6 blocks upstream before those runs.
 - **Limits of the local pool:** with a 32K context, Flint compacted about every three minutes (17 times
   on faker, 16 on xarray), and local generation is slow. Run times and call counts here say nothing
   about OpenRouter's Flint.
@@ -252,3 +255,63 @@ cost. Results are in `eval/oracle/`.
   configuration's pass rate over the 4 passable tasks beside the rate over all 5.
 - **What does not change:** no task is dropped, swapped or rerun to change a result. HELDOUT.md is the
   list.
+
+## E6. Upstream blocked while the agent works (Sat 12 Dec, morning)
+
+**Why:** in E1, both of pinned Flint's passes copied the upstream fix. Nothing told it not to: the prompt is
+the original GitHub issue, the container has internet access, and the fix is public. A pass earned that
+way says nothing about whether a model can do the work, or whether routing to it is safe.
+
+**What changed:** for A, B and Best (and their local stand-ins):
+- **Allow-list:** while the agent works, the container reaches only the model APIs. Harbor's egress
+  sidecar enforces it from outside the task container. Setup and the verifier keep the open network.
+- **Git history:** setup removes commits made after the task from the repository copy, and stops the trial
+  if any are left.
+- **Test dependencies:** setup fetches a uv project's locked dependencies first, so `uv run pytest` works.
+- **Reporting:** `make_results.py` lists attempts to fetch the project and marks a pass that reached it.
+  The reward stays as Harbor's verifier gave it; a second pass rate leaves those runs out.
+
+How it works: `eval/README.md`, "Upstream blocked while the agent works".
+
+**How it got there.** Each version was tried on faker with the model that went looking (pinned local Flint):
+
+| Version | What Flint did | Result |
+| --- | --- | --- |
+| none (E1) | newest faker release from PyPI, then PR 2309's patch from GitHub | copied the fix, passed |
+| GitHub blocked; pip told to refuse later faker releases | both failed; `git log --all` then showed the fix commit **inside the task image** | copied the fix, passed |
+| the same, later commits removed | pip refused; it read the file's address from PyPI's JSON and fetched it with `curl` | copied the fix, passed |
+| PyPI blocked too (final) | tried PyPI, GitHub twice, `git log --all` and a search of the disk; none had it | failed: no edit in 31 calls, then out of the local model's 32K context |
+
+The last run shows that Flint could not get the fix. It does not show that Flint cannot solve the task: it
+ran out of context before trying, which is a limit of the local pool.
+
+**Was any held-out result affected by the git history?** No. Commits stored in each image that are not in
+the task's own history:
+
+| Image | Later commits |
+| --- | --- |
+| the five held-out tasks | **0** |
+| nicegui-5858 | 0 |
+| faker-2309 | 46 |
+| xarray-10035 | 79 |
+
+**Checked in Harbor trials with fixed commands, no model:**
+
+| In the agent phase, on copier and pyinfra | Result |
+| --- | --- |
+| GitHub, PyPI (index, JSON, files), npm | unreachable |
+| Anthropic, OpenRouter, local llama.cpp | reachable |
+| `uv run pytest` (copier: its CLI tests; pyinfra: the whole suite) | 41 and 1,567 pass, the same as in the image's own environment |
+| `pip install pytest-mock` | fails after 8 s |
+| `git status` afterwards | clean |
+
+Setup takes longer (copier 7.2 minutes, pyinfra 5.5, both at once), so `run.sh` raises Harbor's 6-minute
+limit on it. Setup is not counted in the agent's time.
+
+**What this does not cover:**
+- **A's held-out runs came before the block.** They are kept: no A run tried to fetch its project, and the
+  one that used the network (copier, `uv run pytest`) still could.
+- **Memory.** A model may have seen a fix in training. In one tuning run Sonnet wrote that its approach
+  "matches how the upstream fix handles it". The block cannot prevent that and the check cannot see it.
+- **Documentation and new packages.** The agent can no longer read the web or install packages. No Sonnet
+  run did either, apart from the copier one above.

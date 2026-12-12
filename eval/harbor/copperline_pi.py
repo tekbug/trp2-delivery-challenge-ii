@@ -23,10 +23,13 @@ Configuration (host environment, read when the trial starts):
   COPPERLINE_MODELS   Pi models.json for local providers (optional)
   COPPERLINE_ENGINE   engine name            (default rules)
   COPPERLINE_CLASSIFIER  classifier for the jev engine (default openrouter/~typesafe/jev-latest)
+  COPPERLINE_BLOCK    set to 1 when the task's agent phase is on the allow-list of upstream_block.py: setup
+                      prepares the container for it, and the records get a network.json saying so
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -39,12 +42,42 @@ from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
+from upstream_block import ALLOWED_HOSTS
+
 REPO = Path(__file__).resolve().parents[2]
 ROUTER = REPO / "router"
 REMOTE_ROUTER = PurePosixPath("/opt/copperline-router")
 TRACE_SUBDIR = "copperline-traces"
 # The only host variables that may reach Pi. Pi has no permission prompts, so nothing else goes in.
 KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "GEMINI_API_KEY")
+
+
+# Some older task images keep the repository's later commits, reachable from release tags, the upstream fix
+# among them (faker-2309 has 46, xarray-10035 has 79; none of the held-out images has any). Remove them, and
+# fail the trial if any commit outside the task's own history is left. Does nothing on a clean repository.
+_DROP_LATER_COMMITS = r"""
+set -e; cd /testbed
+stored() { git cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^commit'; }
+own=$(git rev-list --count HEAD)
+if [ "$(stored)" != "$own" ]; then
+  git for-each-ref --no-merged HEAD --format='delete %(refname)' | git update-ref --stdin
+  rm -f .git/ORIG_HEAD .git/FETCH_HEAD
+  git reflog expire --expire=now --expire-unreachable=now --all
+  git gc --quiet --prune=now
+fi
+[ "$(stored)" = "$own" ] || { echo "later commits are still in /testbed/.git" >&2; exit 1; }
+"""
+
+# `uv run pytest` downloads the project's locked test dependencies from PyPI and, when it pins a Python the
+# image lacks, that Python from GitHub. A's copier run did both. Fetch them into uv's cache while setup still
+# has the network; the environment itself is thrown away, so the checkout is untouched.
+_FETCH_UV_PROJECT = """
+cd /testbed
+if [ -f uv.lock ] && command -v uv >/dev/null; then
+  UV_PROJECT_ENVIRONMENT=/tmp/uv-prefetch uv sync --frozen --quiet || echo "uv prefetch failed" >&2
+  rm -rf /tmp/uv-prefetch
+fi
+"""
 
 
 def _setting(name: str, default: Path | None) -> Path | None:
@@ -70,6 +103,8 @@ class CopperlinePi(Pi):
         models = _setting("COPPERLINE_MODELS", None)
         if models is not None:
             shutil.copy2(models, into / "models.json")
+        if os.environ.get("COPPERLINE_BLOCK"):
+            (into / "network.json").write_text(json.dumps({"agent_allowed_hosts": ALLOWED_HOSTS}) + "\n")
 
     async def install(self, environment: BaseEnvironment) -> None:
         await super().install(environment)
@@ -79,6 +114,9 @@ class CopperlinePi(Pi):
             self._stage_router(stage)
             await environment.upload_dir(stage, REMOTE_ROUTER.as_posix())
         await self.exec_as_root(environment, command=f"chmod -R a+rX {REMOTE_ROUTER}")
+        if os.environ.get("COPPERLINE_BLOCK"):
+            await self.exec_as_agent(environment, command=_DROP_LATER_COMMITS)
+            await self.exec_as_agent(environment, command=_FETCH_UV_PROJECT)
 
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         if not self.model_name:
@@ -96,6 +134,8 @@ class CopperlinePi(Pi):
         for key in KEY_NAMES:
             if os.environ.get(key):
                 env[key] = os.environ[key]
+        if os.environ.get("COPPERLINE_BLOCK"):
+            env["UV_OFFLINE"] = "1"  # use what setup fetched (_FETCH_UV_PROJECT) instead of waiting on PyPI
 
         # Pi's isolated config directory, as Harbor uses it for custom endpoints, holding our pool.
         await self._ensure_config_dir(environment)
@@ -103,6 +143,7 @@ class CopperlinePi(Pi):
             environment,
             command=(
                 f"mkdir -p {shlex.quote(trace_dir)} && "
+                f"if [ -f {REMOTE_ROUTER}/network.json ]; then cp {REMOTE_ROUTER}/network.json {shlex.quote(trace_dir)}/; fi && "
                 f"if [ -f {REMOTE_ROUTER}/models.json ]; then "
                 f"cp {REMOTE_ROUTER}/models.json {config_dir}/models.json && chmod 600 {config_dir}/models.json; fi"
             ),

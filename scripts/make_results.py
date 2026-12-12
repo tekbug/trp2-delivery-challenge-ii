@@ -11,7 +11,8 @@ nothing. --allow-incomplete prints the tables with an INCOMPLETE banner instead 
 
 Every number here comes from the run files: the reward from Harbor's verifier, dollars and tokens
 from the router's records (every completed call, compaction summaries included), seconds from
-Harbor's timings. A failed trial (infrastructure exception) counts as a fail and is listed.
+Harbor's timings. Trials that ended in an exception (a timeout, say) are listed;
+the verifier's reward still decides, and no reward counts as a fail.
 """
 
 from __future__ import annotations
@@ -105,6 +106,11 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
               + ", ".join(sorted(unpassable)) + ". Over the other " + str(len(tasks) - len(unpassable)) + " tasks: "
               + "; ".join(f"{c} {sum(by[(t, c)].passed for t in tasks if t not in unpassable and (t, c) in by)}/"
                           f"{sum(1 for t in tasks if t not in unpassable and (t, c) in by)}" for c in CONFIGS) + "."]
+    looked = [(t, c) for t in tasks for c in CONFIGS if (t, c) in by and by[(t, c)].looked_up]
+    if looked:  # the reward stays what Harbor's verifier gave; this is the rate without those runs
+        L += ["", f"Runs that reached the upstream project, and so may have copied its fix: {len(looked)} (listed below). Without them: "
+              + "; ".join(f"{c} {sum(by[(t, c)].passed for t in tasks if (t, c) in by and (t, c) not in looked)}/"
+                          f"{sum(1 for t in tasks if (t, c) in by and (t, c) not in looked)}" for c in CONFIGS) + "."]
     if summary["A"]["usd"] > 0 and summary["best"]["n"]:
         L += ["", f"Best cost {pct(summary['best']['usd'] / summary['A']['usd'])} of A's dollars and passed {summary['best']['k']} tasks to A's {summary['A']['k']}."]
 
@@ -120,7 +126,7 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
                 cells.append("**missing**")
                 continue
             tt = r.totals()
-            mark = "pass" if r.passed else ("infra fail" if r.exception else ("fail (not passable here)" if t in unpassable else "fail"))
+            mark = ("pass (looked up the fix)" if r.looked_up else "pass") if r.passed else ("infra fail" if r.exception else ("fail (not passable here)" if t in unpassable else "fail"))
             cells.append(f"{mark}, {money(tt['usd'])}, {tt['calls']} calls")
         b = by.get((t, "best"))
         if b:
@@ -199,10 +205,23 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
           f"configuration A {mean(a_out)}. The rules raise effort only when a step-up rule fires on the strongest model "
           "(planning/PAPER-NOTES.md, D1)."]
 
+    # upstream lookups: did a model fetch the project whose fix it was asked to write?
+    L += ["", f"### Upstream lookups ({split})", "",
+          "Upstream blocked: while the agent worked, its container could reach only the model APIs "
+          "(`eval/harbor/upstream_block.py`). Attempts are commands that tried to fetch the project from GitHub or PyPI; "
+          "found by `scripts/upstream.py`, which sees downloads, not what a model remembers from training.", "",
+          "| Configuration | Runs | Upstream blocked | Runs with an attempt | Attempts | Runs that reached upstream |",
+          "|---|---|---|---|---|---|"]
+    for c in CONFIGS:
+        rs = [by[(t, c)] for t in tasks if (t, c) in by]
+        tries = [r.upstream_attempts() for r in rs]
+        L.append(f"| {c} | {len(rs)} | {sum(r.allowed_hosts is not None for r in rs)} of {len(rs)} | {sum(1 for x in tries if x)} | {sum(map(len, tries))} "
+                 f"| {', '.join(t for t, c2 in looked if c2 == c) or 'none'} |")
+
     # infrastructure failures, and Harbor's totals beside ours
-    infra = [f"- {r.task} x {r.config}: {r.exception}" for t in tasks for c in CONFIGS if (r := by.get((t, c))) and r.exception]
+    infra = [f"- {r.task} x {r.config}: {r.exception}" + (" (the verifier still ran, and passed)" if r.passed else "") for t in tasks for c in CONFIGS if (r := by.get((t, c))) and r.exception]
     if infra:
-        L += ["", "### Infrastructure failures (counted as fails above)", ""] + infra
+        L += ["", "### Trials that ended in an exception (the verifier's reward decides pass or fail)", ""] + infra
     L += ["", "### Token totals: router records vs Harbor", "",
           "| Task | Config | Router prompt tokens (cached) | Harbor input tokens (cached) | Router output | Harbor output | Of the router's: sub-task prompt / output |",
           "|---|---|---|---|---|---|---|"]

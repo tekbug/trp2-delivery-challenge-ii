@@ -73,6 +73,9 @@ machine. Its llama.cpp prompt cache reports cached tokens the OpenAI way
 eval/harbor/run.sh <config> <task-dir | dataset> [job-name] [extra harbor args]
 ```
 
+`A`, `B`, `best` and their `-local` stand-ins take one task directory and run with **upstream blocked**
+(next section). The two smoke configurations and `oracle` do not.
+
 | Config | Agent | Model (`-m`) |
 | --- | --- | --- |
 | `smoke-stock` | Harbor's own `pi` agent, no router | local Flint through `--base-url` |
@@ -90,10 +93,29 @@ Pi with the same extension, and all leave the router's per-call records in
 Harbor notes:
 
 - Each task asks for 8 GB; the VM has 8.2 GB, so `run.sh` passes `--override-memory-mb 4096`.
-- Harbor's network policy for these tasks is public: `--allow-agent-host` is ignored (it says so),
-  and the container reaches `host.docker.internal` without it.
+- Harbor's network policy for these tasks is public unless the task says otherwise, and
+  `--allow-agent-host` is ignored while it is. That is why the block works on a copy of the task.
 - The task image is `amd64`, emulated on Apple Silicon: building it and installing Node and Pi in it
   takes minutes before the agent starts.
+
+### Upstream blocked while the agent works
+
+Each task is a real GitHub issue that has since been fixed, so a model with internet access can download
+the fix. Flint did (EXPERIMENTS.md, E1). `eval/harbor/upstream_block.py` prevents it:
+
+- **Allow-list.** `run.sh` runs a copy of the task (`eval/datasets/blocked/`, gitignored) whose `task.toml`
+  lets the agent phase reach only `api.anthropic.com`, `openrouter.ai` and `host.docker.internal` (local
+  models). Harbor's egress sidecar enforces it from outside the task container. Setup and the verifier
+  keep the open network.
+- **Git history.** Some older images (faker, xarray) keep commits made after the task, the fix among them.
+  Setup removes them and fails the trial if any are left. The held-out images have none.
+- **uv projects.** `uv run` fetches a project's locked test dependencies from PyPI, and Python itself from
+  GitHub. Setup fetches both into uv's cache first, so `uv run pytest` works offline. Other installs fail;
+  every held-out image already has pytest in its `testbed` environment.
+- **Reporting.** `scripts/upstream.py` finds attempts to fetch the project, and `make_results.py` reports
+  them. A run with `copperline-traces/network.json` had the block on.
+
+Tests: `python3 -m unittest discover -s scripts/test`.
 
 ## Smoke and probe results (2026-12-10)
 
@@ -153,7 +175,7 @@ Flint through `--base-url`, 32K context, no router. Evidence: `eval/smoke/harbor
 
 | | |
 |---|---|
-| Reward | **1.0** (the verifier's tests pass) |
+| Reward | **1.0** (the verifier's tests pass), but Flint had downloaded later faker releases and diffed the fixed `cli.py`: not its own fix (found 12 Dec; EXPERIMENTS.md, E1) |
 | Exception | `AgentTimeoutError` at 3,000 s: Pi's own run of the full test suite passed at about 33 min (1,966 passed); it kept checking until the limit, and Harbor still ran the verifier |
 | Time | environment build 279 s, agent setup (Node and Pi, emulated) 185 s, agent 3,000 s, verifier 6 s |
 | Calls | 78 task calls + 16 compaction summaries; all 78 tool calls were `bash` |

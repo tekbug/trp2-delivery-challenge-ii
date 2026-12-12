@@ -7,7 +7,8 @@ Layout written by scripts/collect_run.py (one directory per task and configurati
         summary.json            eval/harbor/summarize_job.py's line for the trial
         verifier/               reward.txt, report.json (which tests passed), test-stdout.txt
         pi-session.jsonl        Pi's session file: every message, as the models saw them
-        copperline-traces/      the router's records (*.jsonl) and receipt
+        copperline-traces/      the router's records (*.jsonl) and receipt; network.json when upstream was blocked
+        subtask-sessions/       Pi sessions of the router's sub-tasks, if any
 
 split is `tuning` or `heldout`; config is A, B or best.
 """
@@ -19,6 +20,8 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import upstream
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
@@ -116,6 +119,21 @@ class Run:
     def harbor_tokens(self) -> dict:
         a = self.result.get("agent_result") or {}
         return {"input": a.get("n_input_tokens"), "cached": a.get("n_cache_tokens"), "output": a.get("n_output_tokens"), "usd": a.get("cost_usd")}
+
+    # ---- upstream lookups (scripts/upstream.py) ----
+    @property
+    def allowed_hosts(self) -> list[str] | None:
+        """The hosts the agent could reach, or None when its network was open."""
+        f = self.dir / "copperline-traces" / "network.json"
+        return json.loads(f.read_text())["agent_allowed_hosts"] if f.exists() else None
+
+    def upstream_attempts(self) -> list[dict]:
+        sessions = [self.dir / "pi-session.jsonl", *sorted((self.dir / "subtask-sessions").glob("*.jsonl"))]
+        return upstream.attempts([f for f in sessions if f.exists()], self.task, self.allowed_hosts)
+
+    @property
+    def looked_up(self) -> bool:
+        return any(a["reached"] for a in self.upstream_attempts())
 
     def session_assistant_messages(self) -> list[dict]:
         return [e["message"] for e in self.session if e.get("type") == "message" and (e.get("message") or {}).get("role") == "assistant"]

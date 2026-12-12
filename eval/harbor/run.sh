@@ -17,6 +17,10 @@
 #   oracle         Harbor's oracle agent: applies the task's reference fix, no model. Shows whether a task
 #                  can pass in this environment at all (EXPERIMENTS.md, E5).
 #
+# A, B, best and their local stand-ins run with upstream blocked while the agent works: the container
+# reaches only the model APIs, so no model can download the fix it is asked to write
+# (eval/harbor/upstream_block.py; EXPERIMENTS.md, E6). They take one task directory, not a dataset.
+#
 # Local configs need scripts/llama-flint.sh running (and Docker Model Runner for qwen3-0.6b).
 # Keys come from .env by name, only those listed below; values never appear on a command line.
 set -euo pipefail
@@ -38,9 +42,17 @@ if [ -f .env ]; then
 	done < .env
 fi
 
+case "$CONFIG" in A|B|best|B-local|best-local)
+	TASKS="$(python3 eval/harbor/upstream_block.py "$TASKS")"
+	export COPPERLINE_BLOCK=1 ;;
+esac
+
 if [ -d "$TASKS" ]; then src=(-p "$TASKS"); else src=(-d "$TASKS"); fi
 # Each SWE-rebench task asks for 8 GB; Docker's VM here has 8 GB in all, so give each trial 4 GB.
 common=(--override-memory-mb 4096 -n 1 -o eval/jobs --job-name "$JOB" -y)
+# Setup also fetches a uv project's test dependencies before the block starts (copier: about 2 minutes on top
+# of 3), which can pass Harbor's 360 s limit. Setup time is not part of the agent's time.
+[ -n "${COPPERLINE_BLOCK:-}" ] && common+=(--agent-setup-timeout-multiplier 3)
 # A and Best run at the same thinking level, so Best's strongest-model calls match A's.
 ours=(-a copperline_pi:CopperlinePi --ak version=1.8.0 --ak thinking=medium)
 export PYTHONPATH="$ROOT/eval/harbor${PYTHONPATH:+:$PYTHONPATH}"
