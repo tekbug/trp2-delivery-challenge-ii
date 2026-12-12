@@ -1,0 +1,54 @@
+{
+  "trial": "pydata__xarray-10035__mfLZiiy",
+  "task": "swe-rebench/pydata__xarray-10035",
+  "model": "router/auto",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.960936,
+    "agent_setup": 6.76986,
+    "agent": 214.282812,
+    "verifier": 21.861124
+  },
+  "harbor_tokens": {
+    "input": 44869,
+    "cached": 32630,
+    "output": 4190,
+    "usd": 0.0796944
+  },
+  "router": {
+    "calls": 8,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 4747,
+        "cacheRead": 12928,
+        "cacheWrite": 0,
+        "output": 2275,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 3,
+        "input": 6,
+        "cacheRead": 19702,
+        "cacheWrite": 7486,
+        "output": 1915,
+        "usd": 0.0796944
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 44869,
+    "cached_tokens": 32630,
+    "cache_hit_rate": 0.7272281530678196,
+    "output_tokens": 4190,
+    "usd": 0.0796944,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 1,
+      "HOLD-MID-TOOL-SEQUENCE": 2
+    }
+  }
+}

@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "b0ea5a08-1ba7-4476-b8b3-8982c0b6e161",
+    "task_name": "swe-rebench/zauberzeug__nicegui-5858",
+    "trial_name": "zauberzeug__nicegui-5858__TcQFk3d",
+    "trial_uri": "file://<repo>/eval/jobs/t5-best-zauberzeug__nicegui-5858/zauberzeug__nicegui-5858__TcQFk3d",
+    "task_id": {
+        "path": "<repo>/eval/datasets/blocked/zauberzeug__nicegui-5858"
+    },
+    "source": null,
+    "task_checksum": "7b63542f48f8c8594abc6427e4a09f6d4e7adf1b4025a0e33dde9dae103c967a",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "<repo>/eval/datasets/blocked/zauberzeug__nicegui-5858",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "zauberzeug__nicegui-5858__TcQFk3d",
+        "trials_dir": "eval/jobs/t5-best-zauberzeug__nicegui-5858",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 3.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "router/auto",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "thinking": "medium",
+                "max_turns": 100
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": 4096,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "2c1d9321-52b8-4a8b-982b-ad4c856796a6",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "router/auto",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 133812,
+        "n_cache_tokens": 111688,
+        "n_output_tokens": 3309,
+        "cost_usd": 0.15356060000000002,
+        "model_usage": {
+            "router/auto": {
+                "n_input_tokens": 133812,
+                "n_cache_tokens": 111688,
+                "n_output_tokens": 3309,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T12:49:09.539322Z",
+    "finished_at": "2026-12-12T12:53:14.569950Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T12:49:09.580019Z",
+        "finished_at": "2026-12-12T12:49:13.214043Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T12:49:13.214136Z",
+        "finished_at": "2026-12-12T12:49:25.425972Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T12:49:25.426461Z",
+        "finished_at": "2026-12-12T12:52:29.758512Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T12:52:30.115919Z",
+        "finished_at": "2026-12-12T12:53:03.085802Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

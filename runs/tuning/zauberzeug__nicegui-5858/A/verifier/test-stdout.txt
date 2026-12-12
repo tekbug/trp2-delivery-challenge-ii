@@ -1,0 +1,109 @@
+Updated 1 path from 939335ba
+============================= test session starts ==============================
+collecting ... collected 5 items
+
+tests/test_xterm.py::test_init FAILED                                    [ 20%]
+tests/test_xterm.py::test_init ERROR                                     [ 20%]
+tests/test_xterm.py::test_write PASSED                                   [ 40%]
+tests/test_xterm.py::test_bell_and_data_events PASSED                    [ 60%]
+tests/test_xterm.py::test_fit_and_resize_event PASSED                    [ 80%]
+tests/test_xterm.py::test_run_terminal_method PASSED                     [100%]
+
+==================================== ERRORS ====================================
+________________________ ERROR at teardown of test_init ________________________
+E   selenium.common.exceptions.TimeoutException: Message: timeout: Timed out receiving message from renderer: 10.000
+      (Session info: chrome=148.0.7778.167)
+    Stacktrace:
+    #0 0x555556154d2e <unknown>
+    #1 0x555555ae4f34 <unknown>
+    #2 0x555555acc94c <unknown>
+    #3 0x555555acc739 <unknown>
+    #4 0x555555acab4a <unknown>
+    #5 0x555555acb016 <unknown>
+    #6 0x555555af3a07 <unknown>
+    #7 0x555555b8b49e <unknown>
+    #8 0x555555b5af12 <unknown>
+    #9 0x555555b7d57f <unknown>
+    #10 0x555555b5acd3 <unknown>
+    #11 0x555555b27b8e <unknown>
+    #12 0x555555b287b1 <unknown>
+    #13 0x555556117510 <unknown>
+    #14 0x55555611a7d5 <unknown>
+    #15 0x55555611a20a <unknown>
+    #16 0x55555611ac35 <unknown>
+    #17 0x555556106f59 <unknown>
+    #18 0x55555611af97 <unknown>
+    #19 0x5555560ef456 <unknown>
+    #20 0x555556141625 <unknown>
+    #21 0x555556141803 <unknown>
+    #22 0x55555615389a <unknown>
+    #23 0x7fffff13c1c4 <unknown>
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+--------------------------- Captured stdout teardown ---------------------------
+Storing screenshot to screenshots/test_init.failed.png
+=================================== FAILURES ===================================
+E   selenium.common.exceptions.TimeoutException: Message: timeout: Timed out receiving message from renderer: 1.011
+      (Session info: chrome=148.0.7778.167)
+    Stacktrace:
+    #0 0x555556154d2e <unknown>
+    #1 0x555555ae4f34 <unknown>
+    #2 0x555555acc94c <unknown>
+    #3 0x555555acc739 <unknown>
+    #4 0x555555acab4a <unknown>
+    #5 0x555555acb016 <unknown>
+    #6 0x555555ae0586 <unknown>
+    #7 0x555555af315d <unknown>
+    #8 0x555555af989b <unknown>
+    #9 0x555555acb641 <unknown>
+    #10 0x555555af2c96 <unknown>
+    #11 0x555555b7d7d9 <unknown>
+    #12 0x555555b5acd3 <unknown>
+    #13 0x555555b27b8e <unknown>
+    #14 0x555555b287b1 <unknown>
+    #15 0x555556117510 <unknown>
+    #16 0x55555611a7d5 <unknown>
+    #17 0x55555611a20a <unknown>
+    #18 0x55555611ac35 <unknown>
+    #19 0x555556106f59 <unknown>
+    #20 0x55555611af97 <unknown>
+    #21 0x5555560ef456 <unknown>
+    #22 0x555556141625 <unknown>
+    #23 0x555556141803 <unknown>
+    #24 0x55555615389a <unknown>
+    #25 0x7fffff13c1c4 <unknown>
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+/opt/conda/envs/testbed/lib/python3.13/site-packages/selenium/webdriver/remote/errorhandler.py:232: selenium.common.exceptions.TimeoutException: Message: timeout: Timed out receiving message from renderer: 1.011
+==================================== PASSES ====================================
+__________________________________ test_write __________________________________
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+--------------------------- Captured stdout teardown ---------------------------
+Storing screenshot to screenshots/test_write.png
+__________________________ test_bell_and_data_events ___________________________
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+--------------------------- Captured stdout teardown ---------------------------
+Storing screenshot to screenshots/test_bell_and_data_events.png
+__________________________ test_fit_and_resize_event ___________________________
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+--------------------------- Captured stdout teardown ---------------------------
+Storing screenshot to screenshots/test_fit_and_resize_event.png
+___________________________ test_run_terminal_method ___________________________
+----------------------------- Captured stdout call -----------------------------
+NiceGUI ready to go on http://localhost:3392, and http://172.28.0.2:3392
+--------------------------- Captured stdout teardown ---------------------------
+Storing screenshot to screenshots/test_run_terminal_method.png
+=========================== short test summary info ============================
+PASSED tests/test_xterm.py::test_write
+PASSED tests/test_xterm.py::test_bell_and_data_events
+PASSED tests/test_xterm.py::test_fit_and_resize_event
+PASSED tests/test_xterm.py::test_run_terminal_method
+ERROR tests/test_xterm.py::test_init - selenium.common.exceptions.TimeoutExce...
+FAILED tests/test_xterm.py::test_init - selenium.common.exceptions.TimeoutExc...
+=============== 1 failed, 4 passed, 1 error in 86.48s (0:01:26) ================
+Updated 1 path from 939335ba
+SWE-rebench results:
+FAILED

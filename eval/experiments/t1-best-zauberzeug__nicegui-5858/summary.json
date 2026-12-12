@@ -1,0 +1,59 @@
+{
+  "trial": "zauberzeug__nicegui-5858__QvmoKBh",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 4.102351,
+    "agent_setup": 525.709483,
+    "agent": 711.874486,
+    "verifier": 23.01261
+  },
+  "harbor_tokens": {
+    "input": 805715,
+    "cached": 727468,
+    "output": 7957,
+    "usd": 0.4927406
+  },
+  "router": {
+    "calls": 27,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 8,
+        "input": 25986,
+        "cacheRead": 51840,
+        "cacheWrite": 0,
+        "output": 3140,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 19,
+        "input": 30,
+        "cacheRead": 675628,
+        "cacheWrite": 52231,
+        "output": 4817,
+        "usd": 0.4927405999999999
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 805715,
+    "cached_tokens": 727468,
+    "cache_hit_rate": 0.9028850151728589,
+    "output_tokens": 7957,
+    "usd": 0.4927405999999999,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 1,
+      "UP-SLOW-CALLS": 1,
+      "FLOOR-WORK-PHASE": 12,
+      "HOLD-MID-TOOL-SEQUENCE": 3,
+      "UP-FAILING-TESTS": 7,
+      "UP-EFFORT": 7,
+      "UP-NO-PROGRESS": 1
+    }
+  }
+}

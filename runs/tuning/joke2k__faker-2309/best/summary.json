@@ -1,0 +1,55 @@
+{
+  "trial": "joke2k__faker-2309__RgscDFC",
+  "task": "swe-rebench/joke2k__faker-2309",
+  "model": "router/auto",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.696925,
+    "agent_setup": 7.677294,
+    "agent": 91.627532,
+    "verifier": 2.157642
+  },
+  "harbor_tokens": {
+    "input": 34677,
+    "cached": 23350,
+    "output": 2519,
+    "usd": 0.073606
+  },
+  "router": {
+    "calls": 8,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 5,
+        "input": 3969,
+        "cacheRead": 7040,
+        "cacheWrite": 0,
+        "output": 841,
+        "usd": 0.0
+      },
+      "anthropic/claude-opus-5-5": {
+        "calls": 3,
+        "input": 6,
+        "cacheRead": 16310,
+        "cacheWrite": 7352,
+        "output": 1678,
+        "usd": 0.073606
+      }
+    },
+    "switches": 1,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 34677,
+    "cached_tokens": 23350,
+    "cache_hit_rate": 0.6733569801309225,
+    "output_tokens": 2519,
+    "usd": 0.073606,
+    "rules_fired": {
+      "UP-EXPLORED-ENOUGH": 1,
+      "FLOOR-WORK-PHASE": 1,
+      "HOLD-MID-TOOL-SEQUENCE": 1
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "trial": "zauberzeug__nicegui-5858__kgiamhk",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.565562,
+    "agent_setup": 342.994557,
+    "agent": 81.16914,
+    "verifier": 89.105408
+  },
+  "harbor_tokens": {
+    "input": 175389,
+    "cached": 155668,
+    "output": 6041,
+    "usd": 0.2505346
+  },
+  "router": {
+    "calls": 11,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 11,
+        "input": 24,
+        "cacheRead": 155668,
+        "cacheWrite": 19697,
+        "output": 6041,
+        "usd": 0.2505346
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 175389,
+    "cached_tokens": 155668,
+    "cache_hit_rate": 0.8875585127915662,
+    "output_tokens": 6041,
+    "usd": 0.2505346,
+    "rules_fired": {}
+  }
+}

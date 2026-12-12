@@ -329,6 +329,7 @@ limit on it. Setup is not counted in the agent's time.
 **Why:** the interim world (`interim/world/WORLD.md`) runs Flint, Haiku, Sonnet and Opus, with Opus 5.5 as the
 strongest model. The final's pool had drifted from it: Flint, Muse Ember and Sonnet. The predictions were
 written for the interim's models, so the final goes back to them. Two things also made the old pool worse:
+
 - Muse Ember's free version failed 3 of 5 test calls on Saturday morning (one provider was rate-limited, the
   other does not serve this region).
 - With two free models, most switches had no price in dollars. Flint to Haiku to Opus has one at every step.
@@ -353,3 +354,50 @@ from the two are never added together.
 passed). No held-out run of B or Best had been made. The reason for the change was the interim, not those
 results, but a reader cannot verify that, so KNOWN_GAPS.md says it too. The Sonnet runs are kept in
 `eval/experiments/A-sonnet/`; A runs again on Opus, this time with upstream blocked like B and Best.
+
+### Tuning on Saturday's models (12 Dec, 13:00 to 15:55 EAT)
+
+One run per task and version, upstream blocked, `max_turns=100`. A is pinned to Opus.
+
+| Task | A | Best v0.6.0 | Best v0.7.0 | Best v0.8.0 |
+| --- | --- | --- | --- | --- |
+| faker-2309 | fail, $0.135, 57 s | fail, $0.100, 190 s | | fail, **$0.074**, 92 s |
+| xarray-10035 | pass, $0.156, 240 s | pass, $0.429, 2,445 s | | pass, **$0.080**, 214 s |
+| nicegui-5858 | fail, $0.251, 81 s | | fail, $0.493 (network outage) | fail, **$0.154**, 184 s |
+
+- **v0.6.0 lost money on xarray.** A long test run outlived Opus's cache, and `HOLD-MID-TOOL-SEQUENCE` kept the work
+  on Opus anyway, so Opus rewrote its whole prompt four times. **v0.7.0** lets go once the cache is cold.
+- **v0.7.0 read for too long.** On nicegui Flint read for 8 turns and the switch alone cost $0.241. In all three tasks
+  it had read every file Opus later edited by its fifth turn, so **v0.8.0** stops at 5. The same switch then cost $0.078.
+- **Faker:** A failed two hidden tests and Best one of those two. **nicegui** cannot pass here: `test_init` times out in
+  the browser on this emulated machine, and fails with the project's own fix too (`eval/oracle/tuning/`). Best passed
+  the other four tests.
+- B on nicegui (Flint alone) made 92 calls, hit the 3,000 s limit and failed.
+- **Haiku served no call in these runs.** Every task was finished by Opus while its cache was still warm.
+
+**Estimates.** On nicegui the v0.8.0 switch was estimated at $0.040 and cost $0.078. The router was guessing how much
+text the next prompt would add, although it had just seen the tool output. It now counts it, takes out the thinking Pi
+drops on a switch, and recounts the rest for the new model (Opus counts about 1.8 tokens for Flint's 1). Replayed on
+the 42 paid calls of these runs:
+
+| | Old estimate | New estimate |
+| --- | --- | --- |
+| Prompt size on a switch, median error (6) | 16% | 3% |
+| Prompt size on other calls, median error (36) | 0.9% | 0.1% |
+| Dollars, all paid calls, median error (42) | 18% | 16% |
+| Dollars off by more than 50% | 11 | 10 |
+
+The dollar error hardly moves because most of what is left is the length of the reply, which is still a guess. The
+factors were measured on the same runs, so the held-out runs are the real test.
+
+**Policy v1.0.0** is v0.8.0's rules, frozen in commit 454c523 at 15:56 EAT, before the first held-out run of Best.
+A's and B's held-out runs had started, but their results were not read before the freeze.
+
+**Stopped held-out trials.** None of these produced a result, so nothing was replaced:
+
+| Trial | Why it stopped |
+| --- | --- |
+| A, hermes-webui | setup passed its time limit on a 20 KB/s connection, no model call |
+| A, pyinfra and copier; B, pyinfra | stopped by us during the same slow setup, no model call |
+| A, fusesoc | hung after 8 calls: the test suite runs `svn co`, which retries for ever behind the block ($0.10). Fixed for all three configurations (`eval/README.md`) |
+| B, fusesoc | stopped by us after 8 free calls, when the laptop had to be moved |

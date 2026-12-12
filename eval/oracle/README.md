@@ -17,5 +17,8 @@ the live YouTube Music service, and the responses lack the page content the test
 (`KeyError: 'contents'`). The same three tests fail for A, with the same errors. On this machine the
 task is unpassable for A, B and Best alike.
 
+The tuning task `zauberzeug__nicegui-5858` fails with its reference fix too: `test_init` times out in the browser
+(`tuning/`). Its result says nothing about routing either.
+
 Each `heldout/<task>/` folder holds the oracle's verifier `report.json`, its `reward.txt`, and the
 Harbor job it came from (`SOURCE.txt`). The reports of A's first runs (Sonnet 5.5) are in `eval/experiments/A-sonnet/heldout/<task>/verifier/`.

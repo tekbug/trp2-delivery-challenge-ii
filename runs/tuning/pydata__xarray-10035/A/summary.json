@@ -1,0 +1,43 @@
+{
+  "trial": "pydata__xarray-10035__VJ8rUUq",
+  "task": "swe-rebench/pydata__xarray-10035",
+  "model": "claude-opus-5-5",
+  "reward": {
+    "reward": 1.0
+  },
+  "exception": null,
+  "seconds": {
+    "environment_setup": 3.769988,
+    "agent_setup": 142.916965,
+    "agent": 240.028285,
+    "verifier": 21.98535
+  },
+  "harbor_tokens": {
+    "input": 109391,
+    "cached": 100272,
+    "output": 4543,
+    "usd": 0.1564814
+  },
+  "router": {
+    "calls": 13,
+    "per_model": {
+      "anthropic/claude-opus-5-5": {
+        "calls": 13,
+        "input": 28,
+        "cacheRead": 100272,
+        "cacheWrite": 9091,
+        "output": 4543,
+        "usd": 0.1564814
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 109391,
+    "cached_tokens": 100272,
+    "cache_hit_rate": 0.916638480313737,
+    "output_tokens": 4543,
+    "usd": 0.1564814,
+    "rules_fired": {}
+  }
+}

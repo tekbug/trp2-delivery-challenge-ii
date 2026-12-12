@@ -1,0 +1,37 @@
+============================= test session starts ==============================
+collecting ... collected 2 items
+
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing FAILED [ 50%]
+tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes FAILED [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: 'my.provider' not found in []
+----------------------------- Captured stdout call -----------------------------
+
+
+/opt/conda/envs/testbed/lib/python3.12/unittest/case.py:715: AssertionError: 'my.provider' not found in []
+E   AssertionError: Lists differ: [] != ['p1', 'p2']
+    
+    Second list contains 2 additional elements.
+    First extra element 0:
+    'p1'
+    
+    - []
+    + ['p1', 'p2']
+----------------------------- Captured stdout call -----------------------------
+
+
+/opt/conda/envs/testbed/lib/python3.12/unittest/case.py:715: AssertionError: Lists differ: [] != ['p1', 'p2']
+=========================== short test summary info ============================
+FAILED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_include_argument_parsing - AssertionError: 'my.provider' not found in []
+FAILED tests/test_cli_arg_parsing.py::TestCLIArgParsing::test_cli_multiple_includes - AssertionError: Lists differ: [] != ['p1', 'p2']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'p1'
+
+- []
++ ['p1', 'p2']
+============================== 2 failed in 0.12s ===============================
+SWE-rebench results:
+FAILED

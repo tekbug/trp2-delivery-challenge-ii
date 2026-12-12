@@ -1,0 +1,43 @@
+{
+  "trial": "zauberzeug__nicegui-5858__rGovzG3",
+  "task": "swe-rebench/zauberzeug__nicegui-5858",
+  "model": "recursive/flint-v1.1:free",
+  "reward": {
+    "reward": 0.0
+  },
+  "exception": "AgentTimeoutError: Agent execution timed out after 3000.0 seconds",
+  "seconds": {
+    "environment_setup": 3.65868,
+    "agent_setup": 334.781014,
+    "agent": 3002.30001,
+    "verifier": 329.470333
+  },
+  "harbor_tokens": {
+    "input": 3593063,
+    "cached": 2637696,
+    "output": 27721,
+    "usd": null
+  },
+  "router": {
+    "calls": 92,
+    "per_model": {
+      "openrouter/recursive/flint-v1.1:free": {
+        "calls": 92,
+        "input": 955367,
+        "cacheRead": 2637696,
+        "cacheWrite": 0,
+        "output": 27721,
+        "usd": 0.0
+      }
+    },
+    "switches": 0,
+    "subtasks": [],
+    "compactions": 0,
+    "prompt_tokens": 3593063,
+    "cached_tokens": 2637696,
+    "cache_hit_rate": 0.734107918508526,
+    "output_tokens": 27721,
+    "usd": 0.0,
+    "rules_fired": {}
+  }
+}
