@@ -149,12 +149,15 @@ export function applyPolicy(
 	}
 
 	let floorTier = -1;
+	let wanted = -1; // the tier the policy asks for, whether or not a model of that tier is available right now
+	const strongestInPolicy = Math.max(...p.models.map((m) => m.tier));
 	let pathFloor = -1; // the part of it that protects sensitive code: no limit goes below this
 	for (const fl of p.floors) {
 		const byPath = f.pathsTouched.some((path) => fl.re?.some((re) => re.test(path)));
 		const byPhase = fl.phase !== undefined && fl.phase === f.phase;
 		if (byPath || byPhase) {
 			floorTier = Math.max(floorTier, resolve(fl.min_tier));
+			wanted = Math.max(wanted, fl.min_tier === "strongest" ? strongestInPolicy : fl.min_tier);
 			if (byPath) pathFloor = Math.max(pathFloor, resolve(fl.min_tier));
 			fired.push(fl.id);
 		}
@@ -163,7 +166,7 @@ export function applyPolicy(
 
 	// Lowest pool model at or above the target tier; the strongest one if none reaches it.
 	let pick = pool.find((m) => m.tier >= target) ?? pool[pool.length - 1];
-	if (floorTier >= 0 && pick.tier < floorTier) unmet.push(`FLOOR-UNMET(min ${floorTier}, best ${pick.tier})`);
+	if (pick.tier < wanted) unmet.push(`FLOOR-UNMET(min ${wanted}, best ${pick.tier})`);
 
 	// No-switch rules. They hold the current model, but never below a floor, never against a step-up
 	// rule, and never against any move to a stronger model, whoever advised it. A missed step up costs

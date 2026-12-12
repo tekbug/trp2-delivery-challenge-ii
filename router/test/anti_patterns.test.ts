@@ -108,11 +108,14 @@ function harness(opts: { noKey?: string[]; windows?: Record<string, number>; ses
 	process.env.ROUTER_ENGINE = "rules";
 	const handlers: Record<string, (event: Rec, ctx: Rec) => unknown> = {};
 	let route: (req: Rec, ctx: Rec) => Promise<Rec>;
+	let routeCommand: Rec;
+	let pinned: string | null = null;
+	const shown: string[] = [];
 	const pi = {
 		registerVirtualModel: (vm: Rec) => (route = vm.route),
 		on: (name: string, h: (e: Rec, c: Rec) => unknown) => (handlers[name] = h),
-		registerCommand: () => {},
-		setModel: async () => {},
+		registerCommand: (_name: string, c: Rec) => (routeCommand = c),
+		setModel: async (m: Rec) => void (pinned = `${m.provider}/${m.id}`),
 	};
 	copperlineRouter(pi as any);
 	const registry = new Map(
@@ -130,7 +133,7 @@ function harness(opts: { noKey?: string[]; windows?: Record<string, number>; ses
 		},
 		cwd: traceDir,
 		thinkingLevel: "medium",
-		ui: { notify: () => {} },
+		ui: { notify: (text: string) => void shown.push(text) },
 	};
 	handlers.session_start({}, ctx);
 	const key = (m: Rec) => `${m.provider}/${m.id}`;
@@ -149,6 +152,11 @@ function harness(opts: { noKey?: string[]; windows?: Record<string, number>; ses
 			const content = [{ type: "text", text: "..." }, ...Array.from({ length: toolCalls }, () => ({ type: "toolCall", name: "read", arguments: {} }))];
 			handlers.message_end({ message: { role: "assistant", provider, model: id, stopReason: stop, content, usage: { input: prompt, cacheRead: 0, cacheWrite: 0, output: 300, cost: { total: usd } } } }, ctx);
 			handlers.turn_end({}, ctx);
+		},
+		/** Type `/route <arg>`; returns what the engineer sees, and the model Pi was told to pin. */
+		async route(arg: string) {
+			await routeCommand.handler(arg, ctx);
+			return { text: shown.at(-1)!, pinned };
 		},
 		async settle() {
 			return (await handlers.agent_before_settle({ entries: [] }, ctx)) as Rec | undefined;
@@ -385,4 +393,31 @@ test("a provider without a key is left out of the pool", async () => {
 	const middle = policy.models.find((m) => m.tier === 1)!.id;
 	assert.equal(await harness().call({ reason: "user" }), free);
 	assert.equal(await harness({ noKey: [split(free)[0]] }).call({ reason: "user" }), middle);
+});
+
+test("/route off pins the strongest model, /route on resumes, and the receipt calls its comparison an estimate", async () => {
+	const h = harness();
+	assert.equal(await h.call({}), CHEAP);
+	h.answer(CHEAP, "toolUse", 1);
+	assert.match((await h.route("")).text, /flint/);
+	const receipt = (await h.route("receipt")).text;
+	assert.match(receipt, /ESTIMATE, staying on anthropic\/claude-opus-5-5 \(configuration A's model\): \$\d/);
+
+	const off = await h.route("off");
+	assert.equal(off.pinned, STRONG);
+	assert.match(off.text, /Routing off/);
+	assert.equal(await h.call({}), STRONG);
+	h.answer(STRONG, "toolUse", 1);
+	assert.equal(h.records().at(-1)!.decision.rule, "ROUTING-OFF");
+
+	await h.route("on");
+	await h.call({});
+	h.answer(CHEAP, "toolUse", 1);
+	assert.equal(h.records().at(-1)!.decision.rule, undefined);
+});
+
+test("FLOOR-UNMET: when no available model meets a floor, the strongest available one runs and the record says so", () => {
+	const d = applyPolicy(policy, advise(0), f({ phase: "working", exploring: false }), CHEAP, new Set([CHEAP, MID]), () => true);
+	assert.equal(d.model, MID);
+	assert.match(d.unmet.join(" "), /FLOOR-UNMET/);
 });
