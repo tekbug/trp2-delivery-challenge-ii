@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Run the switch audit (eval/audit/switch_audit.ts) in the pi-dev container, which has Pi 1.8.0, pi-ai
-# and the Anthropic SDK it bundles. Of .env, only ANTHROPIC_API_KEY reaches the container, by name.
+# Run the switch audit (eval/audit/switch_audit.ts) in the pi-dev container, which has Pi 1.8.0 and
+# pi-ai. Of .env, only ANTHROPIC_API_KEY (replays) and OPENROUTER_API_KEY (the judge) reach the
+# container, by name.
 # eval/ and router/ are mounted read-only; results go to eval/audit/out/<name>/.
 #
 #   eval/audit/run.sh --session <pi-session.jsonl> --trace <records.jsonl> --out <name> --stage plan
@@ -13,7 +14,10 @@ args=()
 if [ -f "$ROOT/.env" ]; then
 	while IFS="=" read -r k v || [ -n "$k" ]; do
 		v="${v%$'\r'}"
-		[ "$k" = ANTHROPIC_API_KEY ] && [ -n "$v" ] && export "$k=$v" && args+=(-e "$k")
+		[ "$k" = OPEN_ROUTER_API_KEY ] && k=OPENROUTER_API_KEY
+		case "$k" in ANTHROPIC_API_KEY|OPENROUTER_API_KEY)
+			[ -n "$v" ] && export "$k=$v" && args+=(-e "$k") ;;
+		esac
 	done < "$ROOT/.env"
 fi
 mkdir -p "$ROOT/eval/audit/out"

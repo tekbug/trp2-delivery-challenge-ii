@@ -1,0 +1,53 @@
+{
+ "counterfactual": "anthropic/claude-haiku-5-5",
+ "judge": "openrouter/google/gemini-4-neon",
+ "rows": [
+  {
+   "group": "all",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 3,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.5
+  },
+  {
+   "group": "phase: unknown",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 3,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.5
+  },
+  {
+   "group": "model: harbor-endpoint/flint-v1.1",
+   "calls": 6,
+   "same": 0,
+   "same_target": 0,
+   "different": 6,
+   "judged_equal": 0,
+   "cheap_better": 3,
+   "strongest_better_minor": 3,
+   "strongest_better_major": 0,
+   "unjudged": 0,
+   "regret_major": 0,
+   "regret_any": 0.5
+  }
+ ],
+ "spend": {
+  "replay_usd": 0.019595075,
+  "judge_usd": 0.09938699999999999
+ },
+ "major": []
+}

@@ -4,11 +4,12 @@
 // For each selected call in a Pi session:
 //   replay   Rebuild the exact context of that call with Pi's own code (SessionManager.branch +
 //            buildSessionContext + convertToLlm), so compaction and the thinking Pi drops at a switch
-//            are as they were in the run. Ask the strongest model (Sonnet 5.5) for its next step
+//            are as they were in the run. Ask the strongest model (Opus 5.5) for its next step
 //            through pi-ai, the library Pi itself calls providers with.
 //   compare  The two next steps are the same, aim at the same target, or differ.
-//   judge    Where they differ, Claude Opus 5.5 says which step is better and how much the worse one
-//            would hurt. Message Batches API (half price), steps shown as A/B in a per-call random order.
+//   judge    Where they differ, Gemini 4 Neon (through OpenRouter) says which step is better and how much
+//            the worse one would hurt. Steps are shown as A/B in a per-call random order. The judge is not in
+//            the pool and comes from another lab than the models it compares most often (Opus, Haiku).
 //   report   Agreement and regret by phase and by the policy rule that fired.
 //
 // Every paid stage prints its estimate first and stops at --max-usd. Outputs are resumable: a rerun
@@ -21,14 +22,12 @@
 //   --sample <n>          audit n calls spread evenly over the eligible ones
 //   --calls 3,5,9-20      audit these calls (0-based assistant messages). Runs of adjacent calls are
 //                         cheap: each replay reads the previous one's context from the cache.
-//   --counterfactual <provider/id>  default anthropic/claude-sonnet-5-5, the pool's strongest model
+//   --counterfactual <provider/id>  default anthropic/claude-opus-5-5, the pool's strongest model
 //   --reasoning <level>   counterfactual thinking level (default medium, the level eval/harbor/run.sh
 //                         gives configurations A and Best)
 //   --max-usd <x>         per paid stage (default 0.25)
-//   --judge-mode batch|sync   (default batch)
-//   --wait-min <m>        how long to wait for a batch before leaving it to a rerun (default 20)
 
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,12 +38,11 @@ const PI = process.env.PI_ROOT ?? "/usr/local/lib/node_modules/@earendil-works/p
 const OUT_ROOT = process.env.AUDIT_OUT ?? "/out";
 const PRICES = process.env.AUDIT_PRICES ?? "/repo/router/prices.json";
 
-// Claude Opus 5.5 list prices, USD per million tokens (claude-api skill model table, cached 2026-11-03;
-// read 2026-12-10). The Message Batches API bills half.
-const JUDGE_MODEL = "claude-opus-5-5";
-const JUDGE_PRICE = { input: 4, output: 20 };
-const BATCH_DISCOUNT = 0.5;
-const JUDGE_OUT_TOKENS_EST = 500; // thinking at effort low plus the JSON verdict: 76 to 129 tokens in the smoke test
+// Gemini 4 Neon through OpenRouter, USD per million tokens (OpenRouter's models list, read 2026-12-12).
+// Used for the estimate only: the cost recorded is the one OpenRouter reports for each call.
+const JUDGE_MODEL = "openrouter/google/gemini-4-neon";
+const JUDGE_PRICE = { input: 3, output: 15 };
+const JUDGE_OUT_TOKENS_EST = 1000; // thinking at effort low plus the JSON verdict
 
 // ---------- arguments ----------
 const argv = process.argv.slice(2);
@@ -59,11 +57,9 @@ if (!sessionPath || !name) {
 	process.exit(2);
 }
 const stage = opt("stage", "plan")!;
-const counterfactual = opt("counterfactual", "anthropic/claude-sonnet-5-5")!;
+const counterfactual = opt("counterfactual", "anthropic/claude-opus-5-5")!;
 const reasoning = opt("reasoning", "medium")!;
 const maxUsd = Number(opt("max-usd", "0.25"));
-const judgeMode = opt("judge-mode", "batch")!;
-const waitMin = Number(opt("wait-min", "20"));
 const outDir = join(OUT_ROOT, name);
 mkdirSync(outDir, { recursive: true });
 const file = (f: string) => join(outDir, f);
@@ -328,110 +324,94 @@ function judgeRequest(r: Rec) {
 		"Which next step is better, and how much would the worse one hurt?",
 	].join("\n\n");
 	return {
-		custom_id: `call-${r.call}`,
-		params: {
-			model: JUDGE_MODEL,
-			max_tokens: 8000,
-			system: JUDGE_SYSTEM,
-			output_config: { effort: "low", format: { type: "json_schema", schema: VERDICT_SCHEMA } },
-			messages: [{ role: "user", content: prompt }],
-		},
+		model: JUDGE_MODEL.replace("openrouter/", ""),
+		max_tokens: 8000,
+		reasoning: { effort: "low" },
+		response_format: { type: "json_schema", json_schema: { name: "verdict", strict: true, schema: VERDICT_SCHEMA } },
+		messages: [
+			{ role: "system", content: JUDGE_SYSTEM },
+			{ role: "user", content: prompt },
+		],
 	};
 }
-function judgeEstimate(reqs: Rec[], batch: boolean) {
-	const k = batch ? BATCH_DISCOUNT : 1;
-	const inTok = reqs.reduce((a, q) => a + (q.params.system.length + q.params.messages[0].content.length) / 3.5, 0);
-	return (k * (inTok * JUDGE_PRICE.input + reqs.length * JUDGE_OUT_TOKENS_EST * JUDGE_PRICE.output)) / 1e6;
+function judgeEstimate(reqs: Rec[]) {
+	const inTok = reqs.reduce((a, q) => a + q.messages.reduce((n: number, m: Rec) => n + m.content.length, 0) / 3.5, 0);
+	return (inTok * JUDGE_PRICE.input + reqs.length * JUDGE_OUT_TOKENS_EST * JUDGE_PRICE.output) / 1e6;
 }
-function verdictOf(r: Rec, msg: Rec | null, error: string | null, batch: boolean) {
-	const u = msg?.usage ?? {};
-	const cost = ((batch ? BATCH_DISCOUNT : 1) * ((u.input_tokens ?? 0) * JUDGE_PRICE.input + (u.output_tokens ?? 0) * JUDGE_PRICE.output)) / 1e6;
+function verdictOf(r: Rec, res: Rec | null, error: string | null) {
+	const choice = res?.choices?.[0];
 	let v: Rec | null = null;
-	if (msg && msg.stop_reason !== "refusal" && msg.stop_reason !== "max_tokens") {
-		const text = (msg.content ?? []).filter((b: Rec) => b.type === "text").map((b: Rec) => b.text).join("");
+	if (choice?.finish_reason === "stop") {
+		const text = String(choice.message?.content ?? "");
 		try {
 			v = JSON.parse(text);
 		} catch {
 			error = `unparseable verdict: ${short(text, 200)}`;
 		}
-	} else if (msg) error = `stop_reason ${msg.stop_reason}`;
+		if (v && !(["A", "B", "equal"].includes(v.better) && ["none", "minor", "major"].includes(v.harm))) {
+			error = `verdict outside the schema: ${short(text, 200)}`;
+			v = null;
+		}
+	} else if (choice) error = `finish_reason ${choice.finish_reason}`;
 	const map = (x: string) => (x === "equal" ? "equal" : (x === "A") === cheapIsA(r.call) ? "cheap" : "strongest");
 	return {
 		call: r.call,
 		phase: r.phase,
 		fired: r.fired,
+		judge: JUDGE_MODEL,
 		cheap_was: cheapIsA(r.call) ? "A" : "B",
 		better: v ? map(v.better) : null,
 		harm: v?.harm ?? null,
 		reason: v?.reason ?? null,
 		error,
-		usage: msg?.usage ?? null,
-		usd: cost,
-		mode: batch ? "batch" : "sync",
+		usage: res?.usage ?? null,
+		usd: res?.usage?.cost ?? 0,
 	};
+}
+async function ask(body: Rec): Promise<Rec> {
+	for (let attempt = 1; ; attempt++) {
+		const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+			method: "POST",
+			headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "content-type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		const json = (await res.json()) as Rec;
+		if (res.ok && json.choices) return json;
+		const why = `HTTP ${res.status}: ${short(JSON.stringify(json.error?.message ?? json), 200)}`;
+		if (attempt === 4 || (res.status !== 429 && res.status < 500 && !res.ok)) throw new Error(why);
+		await new Promise((r) => setTimeout(r, 5_000 * 2 ** attempt));
+	}
 }
 
 async function judge() {
-	const { default: Anthropic } = await import(`${PI}/node_modules/@anthropic-ai/sdk/index.mjs`);
-	const client = new Anthropic();
 	const replays = readJsonl(file("replays.jsonl"));
-	const judged = new Set(readJsonl(file("judgments.jsonl")).map((j) => j.call));
+	// a call the judge failed on (an API error, an unusable answer) is asked again by a rerun
+	const judged = new Set(readJsonl(file("judgments.jsonl")).filter((j) => j.better).map((j) => j.call));
 	const todo = replays.filter((r) => needsJudge(r) && !judged.has(r.call));
-	const batch = judgeMode === "batch";
-	const pendingFile = file("judge-batch.json");
-
-	if (batch && existsSync(pendingFile)) {
-		const { id, calls } = JSON.parse(readFileSync(pendingFile, "utf8"));
-		await collect(client, id, replays.filter((r) => calls.includes(r.call)));
-		return;
-	}
 	if (todo.length === 0) return console.log("judge: nothing to judge");
+	if (!process.env.OPENROUTER_API_KEY) throw new Error("the judge needs OPENROUTER_API_KEY");
 	const reqs = todo.map(judgeRequest);
-	const est = judgeEstimate(reqs, batch);
-	console.log(`judge: ${reqs.length} disagreements, ${JUDGE_MODEL} (${judgeMode}), estimate ${usd(est)}, cap ${usd(maxUsd)}`);
+	const est = judgeEstimate(reqs);
+	console.log(`judge: ${reqs.length} disagreements, ${JUDGE_MODEL}, estimate ${usd(est)}, cap ${usd(maxUsd)}`);
 	if (est > maxUsd) throw new Error(`estimate ${usd(est)} is over --max-usd ${usd(maxUsd)}`);
-
-	if (!batch) {
-		for (const [i, q] of reqs.entries()) {
-			let msg: Rec | null = null;
-			let err: string | null = null;
-			try {
-				msg = await client.messages.create(q.params);
-			} catch (e) {
-				err = String(e);
-			}
-			const v = verdictOf(todo[i], msg, err, false);
-			appendFileSync(file("judgments.jsonl"), `${JSON.stringify(v)}\n`);
-			console.log(`  call ${v.call}: better=${v.better} harm=${v.harm} ${usd(v.usd)}${v.error ? ` (${v.error})` : ""}`);
+	let spent = 0;
+	for (const [i, q] of reqs.entries()) {
+		let res: Rec | null = null;
+		let err: string | null = null;
+		try {
+			res = await ask(q);
+		} catch (e) {
+			err = String(e);
 		}
-		return;
-	}
-	const created = await client.messages.batches.create({ requests: reqs });
-	writeFileSync(pendingFile, JSON.stringify({ id: created.id, calls: todo.map((r) => r.call), created_at: created.created_at }));
-	console.log(`batch ${created.id} submitted`);
-	await collect(client, created.id, todo);
-}
-
-async function collect(client: Rec, id: string, rows: Rec[]) {
-	const deadline = Date.now() + waitMin * 60_000;
-	let b = await client.messages.batches.retrieve(id);
-	while (b.processing_status !== "ended" && Date.now() < deadline) {
-		await new Promise((r) => setTimeout(r, 20_000));
-		b = await client.messages.batches.retrieve(id);
-		console.log(`  batch ${id}: ${b.processing_status} ${JSON.stringify(b.request_counts)}`);
-	}
-	if (b.processing_status !== "ended") return console.log(`batch ${id} still ${b.processing_status}; rerun --stage judge to collect it`);
-	const byCall = new Map(rows.map((r) => [r.call, r]));
-	for await (const res of await client.messages.batches.results(id)) {
-		const r = byCall.get(Number(String(res.custom_id).replace("call-", "")));
-		if (!r) continue;
-		const ok = res.result.type === "succeeded";
-		const v = verdictOf(r, ok ? res.result.message : null, ok ? null : `batch result ${res.result.type}`, true);
+		const v = verdictOf(todo[i], res, err);
+		spent += v.usd;
 		appendFileSync(file("judgments.jsonl"), `${JSON.stringify(v)}\n`);
 		console.log(`  call ${v.call}: better=${v.better} harm=${v.harm} ${usd(v.usd)}${v.error ? ` (${v.error})` : ""}`);
+		if (spent > maxUsd) {
+			console.log(`stopping: spent ${usd(spent)} reached --max-usd`);
+			break;
+		}
 	}
-	// a collected batch is not resumed again
-	renameSync(file("judge-batch.json"), file(`judge-batch-${id}.done.json`));
 }
 
 // ---------- report ----------

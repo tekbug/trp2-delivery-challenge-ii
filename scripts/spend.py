@@ -6,12 +6,12 @@
 Sources (raw, so nothing is counted twice; runs/ holds copies of the jobs):
 - eval/jobs/*/*/agent/copperline-traces/*.jsonl   every LLM call Pi made in Harbor, compaction included,
                                                   and the jev engine's classifier calls
-- eval/audit/out/*/replays.jsonl, judgments.jsonl  the switch audit's replays and Opus verdicts
+- eval/audit/out/*/replays.jsonl, judgments.jsonl  the switch audit's replays and the judge's verdicts
 
 Not counted: the probes in eval/smoke/observations and interim/observations (under $0.01 in all) and
 anything run outside this repository. The provider consoles are the authority; this is the
 running total we check before each task (FINAL-PLAN §2.3: stop at $9 of the $10 Anthropic credit).
-OpenRouter's free models share 1,000 requests per UTC day; the count per day is printed.
+OpenRouter's free models allow 1,000 requests per UTC day; the count per day is printed.
 """
 
 from __future__ import annotations
@@ -66,9 +66,10 @@ def main() -> None:
                 free_per_day[str(r.get("ts", ""))[:10]] += 1
 
     for d in sorted((ROOT / "eval" / "audit" / "out").glob("*")):
-        for name, prov in (("replays.jsonl", None), ("judgments.jsonl", "anthropic")):
+        for name in ("replays.jsonl", "judgments.jsonl"):
             for r in read_jsonl(d / name):
-                p = prov or provider((r.get("counterfactual") or {}).get("model") or "anthropic/")
+                # a judgment names its judge; those from before 12 Dec do not, and were Opus on Anthropic
+                p = provider(r.get("judge") or (r.get("counterfactual") or {}).get("model") or "anthropic/")
                 usd[p] += r.get("usd") or 0.0
                 calls[p] += 1
                 per_source[f"audit {d.name} ({name.split('.')[0]})"] += r.get("usd") or 0.0

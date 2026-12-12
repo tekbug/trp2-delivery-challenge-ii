@@ -343,6 +343,12 @@ written for the interim's models, so the final goes back to them. Two things als
 | Switch-audit judge | Claude Opus 5.5 | Gemini 4 Neon (Opus is now in the pool, so it cannot judge itself) |
 | Limits | none | the interim's $2 a task and 60 s a call, enforced by the router |
 
+**The new judge against the old one:** Neon was given the six calls Opus judged in the first smoke test
+(`eval/audit/out/smoke-neon-judge/`, `smoke-stock/`). They picked the same step on **4 of 6**. Where they
+differed, Neon preferred a bounded search (call 0) and a check for tests before finishing (call 52). Neon's
+verdicts cost about $0.017 each. Six calls are too few to call the judges interchangeable, so audit results
+from the two are never added together.
+
 **Known problem with this change:** it was made **after** A's held-out results on Sonnet were known (2 of 5
 passed). No held-out run of B or Best had been made. The reason for the change was the interim, not those
 results, but a reader cannot verify that, so KNOWN_GAPS.md says it too. The Sonnet runs are kept in
