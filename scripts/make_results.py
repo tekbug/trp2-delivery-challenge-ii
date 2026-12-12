@@ -36,7 +36,7 @@ def pct(x: float | None) -> str:
 
 
 def money(x: float | None) -> str:
-    return "n/a" if x is None else f"${x:.4f}" if x < 1 else f"${x:.2f}"
+    return "n/a" if x is None else f"${x:.4f}"  # always four decimals, so every ratio below can be recomputed
 
 
 def secs(x: float | None) -> str:
@@ -73,6 +73,50 @@ def oracle_fails(split: str) -> set[str]:
     return {d.name for d in base.iterdir() if (d / "report.json").exists() and not json.loads((d / "report.json").read_text()).get("resolved")}
 
 
+def estimates(split: str, bests: list[tuple[str, Run]]) -> list[str]:
+    """What the router expected a call to cost, written before the call, against what the provider billed."""
+    short = lambda m: (m or "").split("/")[-1].removeprefix("claude-").removesuffix(":free")
+    L = ["", f"### Estimates against the bill ({split}, Best)", "",
+         "Before every call the router writes down what staying and switching would cost. \"Billed\" is the usage the provider reported, at its prices.", "",
+         "| Task, call | Switch | Prompt: expected / reported tokens | Already cached | Reply: expected / written | Stay, estimated | Switch, estimated | Billed | Off by |",
+         "|---|---|---|---|---|---|---|---|---|"]
+    other: list[tuple[float, float]] = []
+    prompts: dict[str, list[float]] = {"switch": [], "other": []}
+    paid: list[float] = []
+    for t, run in bests:
+        for rec in run.records:
+            est, act = rec.get("estimate") or {}, rec.get("actual")
+            ch, dec = est.get("chosen"), rec.get("decision") or {}
+            if rec.get("kind") != "decision" or not act or act.get("stop") in ("error", "aborted"):
+                continue
+            if not ch:
+                if dec.get("switched"):  # a retry on the next tier up, after a failed call
+                    L.append(f"| {t}, {rec['call']} | {short(dec.get('from'))} to {short(dec.get('model'))} | not priced: `{dec.get('rule')}` after a failed call "
+                             f"| {act.get('cacheRead') or 0:,} | {act.get('output') or 0:,} written | none | none | {money(act.get('usd'))} | n/a |")
+                continue
+            want = ch["tokens"]["cached"] + ch["tokens"]["uncached"]
+            got = (act.get("input") or 0) + (act.get("cacheRead") or 0) + (act.get("cacheWrite") or 0)
+            switched = bool(dec.get("switched"))
+            if want and got:
+                prompts["switch" if switched else "other"].append(abs(got - want) / want)
+            if ch.get("usd"):
+                paid.append(abs(act["usd"] - ch["usd"]) / ch["usd"])
+                if not switched:
+                    other.append((ch["usd"], act["usd"]))
+            if switched:
+                stay = est.get("stay") or {}
+                off = f"{100 * (act['usd'] - ch['usd']) / ch['usd']:+.0f}%" if ch.get("usd") else "n/a"
+                L.append(f"| {t}, {rec['call']} | {short(dec.get('from'))} to {short(dec.get('model'))} | {want:,} / {got:,} | {act.get('cacheRead') or 0:,} "
+                         f"| {ch['tokens']['output']:,} / {act.get('output') or 0:,} | {money(stay.get('usd'))} | {money(ch.get('usd'))} | {money(act.get('usd'))} | {off} |")
+    med = lambda xs: f"{100 * median(xs):.1f}% (n={len(xs)})" if xs else "n/a"
+    within = f"{sum(x <= 0.5 for x in paid)} of {len(paid)}"
+    L += ["", f"Median error in the size of the prompt: {med(prompts['switch'])} on switches, {med(prompts['other'])} on other calls. "
+          f"Median error in dollars over every paid call: {med(paid)}; {within} were within 50%. "
+          f"Paid calls without a switch, added up: estimated {money(sum(e for e, _ in other))}, billed {money(sum(b for _, b in other))}. "
+          "A call that failed is left out."]
+    return L
+
+
 def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | None) -> str:
     by = {(r.task, r.config): r for r in runs}
     tasks = ids if ids is not None else sorted({r.task for r in runs})
@@ -81,44 +125,45 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     if banner:
         L += [f"> **{banner}**", ""]
 
-    # per configuration
-    L += [f"### Summary ({split}, {len(tasks)} tasks)", "",
-          "| Configuration | Passed | Pass rate (95% interval) | Total $ | $ per task | Agent time per task | Calls per task | Cache hit rate | Switches per task | Ended in an exception |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
-    summary = {}
+    # per configuration: every figure the brief asks for, in one table
+    summary: dict[str, dict] = {}
+    cols: dict[str, dict[str, str]] = {}
     for c in CONFIGS:
         rs = [by[(t, c)] for t in tasks if (t, c) in by]
-        n = len(rs)
-        k = sum(r.passed for r in rs)
+        n, k = len(rs), sum(r.passed for r in rs)
         tot = [r.totals() for r in rs]
         usd = sum(t["usd"] for t in tot)
-        prompt = sum(t["prompt"] for t in tot)
-        cached = sum(t["cacheRead"] for t in tot)
-        times = [r.agent_seconds for r in rs if r.agent_seconds is not None]
-        w = wilson(k, n)
-        summary[c] = {"n": n, "k": k, "usd": usd}
-        L.append(
-            f"| {c} | {k}/{n} | {pct(k / n) if n else 'n/a'} ({pct(w[0]) if w else 'n/a'} to {pct(w[1]) if w else 'n/a'}) | {money(usd)} | {money(usd / n) if n else 'n/a'} "
-            f"| {secs(sum(times) / len(times)) if times else 'n/a'} | {sum(t['calls'] for t in tot) / n if n else 0:.1f} | {pct(cached / prompt) if prompt else 'n/a'} "
-            f"| {sum(t['switches'] for t in tot) / n if n else 0:.1f} | {sum(1 for r in rs if r.exception)} |"
-        )
-    L += ["", "| Configuration | $ per passed task | of it: cached input | uncached input | output | Median latency per LLM call | Agent time per task: median (range) |",
-          "|---|---|---|---|---|---|---|"]
-    for c in CONFIGS:
-        rs = [by[(t, c)] for t in tasks if (t, c) in by]
+        prompt, cached = sum(t["prompt"] for t in tot), sum(t["cacheRead"] for t in tot)
         calls = [x for r in rs for x in r.calls()]
-        parts = [s for s in (cost_split(x) for x in calls + [w for r in rs for w in r.warming()]) if s]
-        k = sum(r.passed for r in rs)
-        split_usd = [sum(s[part] for s in parts) for part in ("cached", "uncached", "output")]
-        usd = sum(x.get("usd") or 0 for x in calls)
-        if abs(sum(split_usd) - usd) > max(0.001, 0.01 * usd):
-            L.insert(0, f"> **{c}: the cost split adds up to {money(sum(split_usd))}, but the records say {money(usd)}. Check router/prices.json.**")
+        parts = [p for p in (cost_split(x) for x in calls + [w for r in rs for w in r.warming()]) if p]
+        split_usd = {part: sum(p[part] for p in parts) for part in ("cached", "uncached", "output")}
+        if abs(sum(split_usd.values()) - usd) > max(0.001, 0.01 * usd):
+            L.insert(0, f"> **{c}: the cost split adds up to {money(sum(split_usd.values()))}, but the records say {money(usd)}. Check router/prices.json.**")
         lat = [x["latency_s"] for x in calls if x.get("latency_s")]
         times = sorted(r.agent_seconds for r in rs if r.agent_seconds is not None)
-        L.append(f"| {c} | " + " | ".join(money(x / k) if k else "n/a" for x in [usd, *split_usd])
-                 + f" | {f'{median(lat):.1f} s' if lat else 'n/a'} | {f'{secs(median(times))} ({secs(times[0])} to {secs(times[-1])})' if times else 'n/a'} |")
-    L += ["", "$ per passed task is everything the configuration spent, failed tasks included, divided by the tasks it passed. "
-          "Uncached input includes cache writes. Agent time is wall-clock time and leaves out setup and the verifier."]
+        w = wilson(k, n)
+        switches = sum(t["switches"] for t in tot)
+        summary[c] = {"n": n, "k": k, "usd": usd}
+        per = lambda x: money(x / k) if k else "none passed"
+        cols[c] = {
+            "Tasks passed": f"{k} of {n}",
+            "Pass rate, 95% interval": f"{pct(w[0])} to {pct(w[1])}" if w else "n/a",
+            "Total cost": money(usd),
+            "**Cost per passed task** (total ÷ passed)": f"**{per(usd)}**",
+            "of it, cached input": per(split_usd["cached"]),
+            "of it, uncached input": per(split_usd["uncached"]),
+            "of it, output": per(split_usd["output"]),
+            "Cache hit rate": f"{100 * cached / prompt:.1f}%" if prompt else "n/a",
+            "Median latency per LLM call": f"{median(lat):.1f} s" if lat else "n/a",
+            "Wall-clock time per task, mean": secs(sum(times) / len(times)) if times else "n/a",
+            "Wall-clock time per task, median (range)": f"{secs(median(times))} ({secs(times[0])} to {secs(times[-1])})" if times else "n/a",
+            "Model switches, total (per task)": f"{switches} ({switches / n:.1f})" if n else "n/a",
+            "LLM calls, total (per task)": f"{sum(t['calls'] for t in tot)} ({sum(t['calls'] for t in tot) / n:.1f})" if n else "n/a",
+        }
+    L += [f"### Summary ({split}, {len(tasks)} tasks)", "", "| | A | B | Best |", "|---|---|---|---|"]
+    L += [f"| {row} | " + " | ".join(cols[c][row] for c in CONFIGS) + " |" for row in cols["A"]]
+    L += ["", "The total is everything the configuration spent, failed tasks included. Uncached input includes cache writes. "
+          "Wall-clock time is the agent's, without setup and the verifier."]
     if unpassable:
         L += ["", f"Not passable here (Harbor's oracle, which applies the reference fix, fails them: `eval/oracle/`): "
               + ", ".join(sorted(unpassable)) + ". Over the other " + str(len(tasks) - len(unpassable)) + " tasks: "
@@ -171,6 +216,8 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
     if unpaired:  # never say "no task" about tasks that have no pair to compare
         worse.append(f"- Not compared, A or Best has no run: {', '.join(unpaired)}.")
     L += ["", f"### Where Best did worse than A ({split})", ""] + (worse or ["- No task: Best passed every task A passed, at no more than A's cost, and no slower."])
+
+    L += estimates(split, [(t, by[(t, "best")]) for t in tasks if (t, "best") in by])
 
     # D4 (planning/PAPER-NOTES.md): split each Best run into the two places it can lose to A.
     # Routing: calls a cheaper model made, and what the switch audit's judge said about them, when an

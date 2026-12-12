@@ -171,8 +171,8 @@ def d7_warm_after_compaction(runs: list[Run]) -> tuple[int, list[str]]:
         for rec in r.records:
             est, act, feat = (rec.get("estimate") or {}).get("chosen"), rec.get("actual"), rec.get("features") or {}
             P = feat.get("prefixTokens") or 0
-            if rec.get("kind") != "decision" or not est or not act or not P:
-                continue
+            if rec.get("kind") != "decision" or not est or not act or not P or act.get("stop") in ("error", "aborted"):
+                continue  # a call that failed read nothing from any cache
             if est.get("cache") == "warm" and (est.get("tokens") or {}).get("cached", 0) > 0.5 * P and (act.get("cacheRead") or 0) < 0.2 * P:
                 ev.append(evidence(r, f"call {rec.get('call')}: predicted warm ({est['tokens']['cached']} of {P} cached), read {act.get('cacheRead')}"))
     return int(bool(ev)), ev or ["no call predicted warm and then read under 20% of its prefix from cache"]
