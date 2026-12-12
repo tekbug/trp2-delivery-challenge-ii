@@ -46,7 +46,8 @@ def redact(text: str, known: list[str] | None = None) -> str:
     """Take out credentials. An agent can print its environment (`env`), and then a key is in the session file."""
     for value in secrets() if known is None else known:
         text = text.replace(value, "[REDACTED]")
-    return re.sub(r"sk-(?:ant|or)-[A-Za-z0-9_-]{20,}", "[REDACTED]", text)
+    # Keys that are not ours count too: ytmusicapi has a public Google key in its source, and an agent read that file.
+    return re.sub(r"sk-(?:ant|or)-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}", "[REDACTED]", text)
 
 
 def scrub(text: str) -> str:

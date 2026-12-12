@@ -37,7 +37,7 @@ a line of code; the router wrote a fix each time. Where nobody is waiting for th
 1. **The router can believe a change is tested when no test ran.** That was so in 6 of the 9 times it thought so here. It
    did no harm, because other rules kept Opus in charge, but it could let a cheaper model finish untested work.
 2. **Keep secrets away from outside providers.** Whatever the agent prints goes to the company serving the model. In one
-   test Flint printed an API key. In the pilot, run Flint on your own machines.
+   test Flint printed two API keys. In the pilot, run Flint on your own machines.
 3. **Long test runs cost extra.** Pi keeps Opus's memory of a session alive, but not for routed sessions. One 20-minute
    test run cost us 8.5 cents.
 

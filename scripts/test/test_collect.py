@@ -34,6 +34,9 @@ class Redact(unittest.TestCase):
         self.assertNotIn("made-up-value-123", out)
         self.assertEqual(json.loads(out)["text"], "HOME=/root\nANTHROPIC_API_KEY=[REDACTED]\nOTHER=[REDACTED]\nPATH=/usr/bin")
 
+    def test_a_key_in_the_projects_own_source_is_removed(self):
+        self.assertEqual(redact('PARAMS = "&key=' + "AIza" + "x" * 35 + '"', known=[]), 'PARAMS = "&key=[REDACTED]"')
+
     def test_a_projects_own_placeholder_is_left_alone(self):
         self.assertEqual(redact('"api_key": "sk-ant-test"', known=[]), '"api_key": "sk-ant-test"')
 
