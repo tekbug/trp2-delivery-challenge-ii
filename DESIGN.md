@@ -77,9 +77,9 @@ from the compaction entry. It is written by the model that held the context (`DI
 
 **Yes.** Tested two ways on Pi 1.8.0:
 
-- **`pi.setModel()` in the middle of a run,** called from a tool-result hook: the next LLM call in the same turn went
-  to the new model, and 1,643 characters of the old model's thinking were gone from its context
-  (`interim/observations/p5_setmodel_midrun`).
+- **`pi.setModel()` in the middle of a run,** called from a tool-result hook: the next LLM call in the same run went
+  to the new model, and the first model's turn reached it as text and a tool call, with no thinking. In a control
+  run without a switch, the same turn was sent with 1,643 characters of thinking (`interim/observations/`, OBS-5).
 - **`router/auto`:** the model is chosen inside the call itself. Every decision record holds both the model chosen and
   the model the provider says answered.
 
