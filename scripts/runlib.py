@@ -116,6 +116,23 @@ class Run:
         t["switches"] = sum(1 for r in self.records if r.get("kind") == "decision" and (r.get("decision") or {}).get("switched"))
         return t
 
+    def borrowed_cache(self) -> dict:
+        """Cached tokens a session read on its first call to a model. This session had written none of them,
+        so another run on the same account did, inside the provider's five-minute cache lifetime. `usd` is
+        what writing them here would have added."""
+        seen, tokens, usd = set(), 0, 0.0
+        for c in self.calls():
+            key = (c["record"].get("session"), c.get("model"))
+            p = PRICES.get(c.get("model") or "")
+            if key in seen or not p:
+                continue
+            seen.add(key)
+            extra = (p["usd"]["cacheWrite"] - p["usd"]["cacheRead"]) / 1e6
+            if extra > 0:  # free models: nothing to add
+                tokens += c.get("cacheRead") or 0
+                usd += (c.get("cacheRead") or 0) * extra
+        return {"tokens": tokens, "usd": usd}
+
     def harbor_tokens(self) -> dict:
         a = self.result.get("agent_result") or {}
         return {"input": a.get("n_input_tokens"), "cached": a.get("n_cache_tokens"), "output": a.get("n_output_tokens"), "usd": a.get("cost_usd")}

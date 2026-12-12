@@ -22,6 +22,13 @@ class CostSplit(unittest.TestCase):
             for c in load_run(d, "heldout").calls():
                 self.assertAlmostEqual(sum(cost_split(c).values()), c["usd"], places=6)
 
+    def test_cache_another_run_left(self):
+        base = ROOT / "eval" / "experiments" / "A-sonnet" / "heldout"
+        fusesoc = load_run(base / "olofk__fusesoc-776_interface", "heldout").borrowed_cache()
+        self.assertEqual(fusesoc["tokens"], 1310)
+        self.assertAlmostEqual(fusesoc["usd"], 1310 * (2.5 - 0.1) / 1e6)
+        self.assertEqual(load_run(base / "copier-org__copier-2646", "heldout").borrowed_cache()["tokens"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

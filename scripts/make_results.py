@@ -236,6 +236,18 @@ def tables(split: str, runs: list[Run], ids: list[str] | None, banner: str | Non
         L.append(f"| {c} | {len(rs)} | {sum(r.allowed_hosts is not None for r in rs)} of {len(rs)} | {sum(1 for x in tries if x)} | {sum(map(len, tries))} "
                  f"| {', '.join(t for t, c2 in looked if c2 == c) or 'none'} |")
 
+    L += ["", f"### Cache left by other runs ({split})", "",
+          "Anthropic's prompt cache belongs to the account, not the run. A run that starts within five minutes of another "
+          "reads Pi's system prompt, and sometimes the task, from the cache the other run paid for. The costs above are what "
+          "was billed; the last column is what they would be without this.", "",
+          "| Configuration | Runs that read such a cache | Tokens | It saved | Total $ without it |",
+          "|---|---|---|---|---|"]
+    for c in CONFIGS:
+        rs = [by[(t, c)] for t in tasks if (t, c) in by]
+        b = [r.borrowed_cache() for r in rs]
+        saved = sum(x["usd"] for x in b)
+        L.append(f"| {c} | {sum(1 for x in b if x['tokens'])} of {len(rs)} | {sum(x['tokens'] for x in b):,} | {money(saved)} | {money(summary[c]['usd'] + saved)} |")
+
     # infrastructure failures, and Harbor's totals beside ours
     infra = [f"- {r.task} x {r.config}: {r.exception}" + (" (the verifier still ran, and passed)" if r.passed else "") for t in tasks for c in CONFIGS if (r := by.get((t, c))) and r.exception]
     if infra:

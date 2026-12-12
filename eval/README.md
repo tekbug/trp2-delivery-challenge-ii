@@ -82,7 +82,7 @@ eval/harbor/run.sh <config> <task-dir | dataset> [job-name] [extra harbor args]
 | --- | --- | --- |
 | `smoke-stock` | Harbor's own `pi` agent, no router | local Flint through `--base-url` |
 | `smoke-routed` | `copperline_pi:CopperlinePi` | `router/auto` over `eval/smoke/policy.local.yaml` |
-| `A` | `CopperlinePi`, router observing | `anthropic/claude-sonnet-5-5` |
+| `A` | `CopperlinePi`, router observing | `anthropic/claude-opus-5-5` (`claude-sonnet-5-5` until Sat 12 Dec; EXPERIMENTS.md, E7) |
 | `B` | `CopperlinePi`, router observing | `openrouter/recursive/flint-v1.1:free` |
 | `best` | `CopperlinePi` | `router/auto` over `router/policy.yaml` |
 
@@ -303,8 +303,8 @@ same? Design: `planning/SWITCH-QUALITY.md` §5. Stages:
 | Stage | What it does | Cost |
 | --- | --- | --- |
 | `plan` | Picks the calls not served by the counterfactual model and prices them. Phase and rules come from the router's records. | free |
-| `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks the strongest model for its next step through pi-ai (Sonnet 5.5 from policy v0.3.0; Haiku 5.5 in the smoke test below), so compaction and the thinking Pi drops at a switch are as they were in the run | the strongest model's; the estimate is an upper bound |
-| `judge` | Sends each pair of steps that differ to Claude Opus 5.5 as A/B (fixed random order per call), asking which is better and how much the worse one would hurt. Message Batches API, half price | Opus |
+| `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks the strongest model for its next step through pi-ai (Opus 5.5 from policy v0.6.0; Haiku 5.5 in the smoke test below), so compaction and the thinking Pi drops at a switch are as they were in the run | the strongest model's; the estimate is an upper bound |
+| `judge` | Sends each pair of steps that differ to Gemini 4 Neon, through OpenRouter, as A/B (fixed random order per call), asking which is better and how much the worse one would hurt. The judge was Opus 5.5 until Sat 12 Dec, when Opus joined the pool | about $0.017 a verdict |
 | `report` | Agreement and regret by phase, model and rule, with the major regrets listed | free |
 
 Every paid stage prints its estimate and stops at `--max-usd`, and reruns skip finished calls. The
@@ -316,7 +316,7 @@ calls are cheap: a replay reads the previous replay's context from the cache and
 messages, and `--calls 20-25` selects such a run. On Sonnet the plan prices calls 20 to 25 of the
 stock run at $0.22 and all 78 calls at $1.93, mostly output tokens (upper bounds).
 
-**Smoke test** (`eval/audit/out/smoke-stock/`): 6 calls sampled from Harbor run 1, stock Pi on local
+**Smoke test, with Opus as the judge** (`eval/audit/out/smoke-stock/`; the same calls judged by Neon are in `smoke-neon-judge/`): 6 calls sampled from Harbor run 1, stock Pi on local
 Flint, so every call was a cheap model's. Spend: Haiku replays $0.0196, Opus judge $0.0431 (Batch API;
 6 verdicts in about 2 minutes). Opus read 1,304 to 4,015 tokens and wrote 76 to 129 per verdict.
 
@@ -348,6 +348,9 @@ task, that task's tuning runs are dropped from every tuning number and RESULTS s
 | `joke2k__faker-2309` | A (Sonnet 5.5) | fail (1 of 2 hidden tests) | 5 | $0.0251 | 18 s | Wrote a fix (`action="append"`) and stopped without running the tests. The fix still prepends Faker's own providers, and `test_cli_multiple_includes` expects only the modules given. |
 | `zauberzeug__nicegui-5858` | A (Sonnet 5.5) | fail (both target tests pass; `test_init`, which passed before, now fails) | 5 | $0.0532 | 22 s | Added `on_resize` to `ui.xterm` and stopped, saying it had run nothing. |
 | `pydata__xarray-10035` | A (Sonnet 5.5) | **pass** (2 of 2 target tests, no regressions) | 5 | $0.0447 | 51 s | Ran the issue's example after the fix and checked the output, but ran no test file. (The first attempt never started: the image pull timed out on DNS; it was rerun unchanged.) |
+
+These are A's runs on Sonnet 5.5, its model until Sat 12 Dec. They are kept in
+`eval/experiments/A-sonnet/tuning/`; A's runs on Opus 5.5 are in `runs/tuning/` (EXPERIMENTS.md, E7).
 
 **Pattern:** at thinking `medium`, Sonnet 5.5 takes 5 calls on every task and never runs the test suite.
 It passed the one task where it ran the issue's own example; it failed both where it ran nothing.
@@ -397,7 +400,9 @@ TRACE_DIR=$PWD/eval/smoke/observations/haiku_effort PI_PROBE_EXT=probes/probe-ex
   -p "Use the bash tool to run exactly: echo probe-one. Then reply with one word: done." "Reply with one word: again." "Reply with one word: third." "Reply with one word: fourth."
 TRACE_DIR=$PWD/eval/smoke/observations/switch_e2e_local PI_LOCAL_POOL=1 scripts/pi-dev.sh --no-session --model router/auto --tools read,bash,edit \
   -p "In switch-e2e/, the tests in calc.test.js fail. Find the bug in calc.js and fix it, then run the tests with: cd switch-e2e && node --test"
-# tuning runs (config A on Sonnet 5.5), then collect and report
+# one configuration on a list of ids, collected into runs/ and traces/ (what the held-out runs use)
+eval/harbor/run_list.sh best HELDOUT.md
+# one tuning run by hand, then collect and report
 eval/harbor/run.sh A eval/datasets/swe-rebench-leaderboard/swe-rebench-leaderboard/joke2k__faker-2309 tune-A-faker-2309 --ak max_turns=100
 python3 scripts/collect_run.py eval/jobs/tune-A-faker-2309 --config A --split tuning
 python3 scripts/collect_run.py eval/jobs/block3-B-local-joke2k__faker-2309 --experiment   # neither A, B nor Best
