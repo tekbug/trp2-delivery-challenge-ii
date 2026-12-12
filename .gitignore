@@ -1,14 +1,7 @@
 docs/
-
-# secrets: provider keys live only here, passed to containers with --env-file
 .env
-
-# local Pi agent home for the dev container (sessions, auth, caches)
 .pi-home/
-
-# scratch workspace Pi edits during probes
 sandbox/
-
 node_modules/
 *.log
 .DS_Store

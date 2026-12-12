@@ -47,12 +47,12 @@ for dir in "$SRC"/scenarios/*/; do
 	mkdir -p "$STAGE/$id"
 	cp "$dir"/{scenario,sealed,rubric}.yaml "$STAGE/$id/"
 	cp "$STAGE/world.v1.yaml" "$STAGE/$id/world.yaml"
-	"$PY" -I "$ROOT/simhours-scenario-author/scripts/check.py" "$STAGE/$id"
+	"$PY" -I "$ROOT/interim/simhours-scenario-author/scripts/check.py" "$STAGE/$id"
 	"$PY" -I "$ROOT/scripts/simhours_slugs.py" "$dir"/{scenario,sealed,rubric}.yaml
 done
 
 echo "== params (every effect, generator, fault, check and unit against the catalog)"
-"$PY" -I "$ROOT/scripts/simhours_params.py" "$ROOT/simhours-scenario-author/reference/catalog.json" \
+"$PY" -I "$ROOT/scripts/simhours_params.py" "$ROOT/interim/simhours-scenario-author/reference/catalog.json" \
 	"$SRC/world.yaml" "$SRC"/scenarios/*/
 
 [ "$mode" = pack ] || exit 0
