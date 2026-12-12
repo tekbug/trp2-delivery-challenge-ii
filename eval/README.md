@@ -119,6 +119,9 @@ the fix. Flint did (EXPERIMENTS.md, E1). `eval/harbor/upstream_block.py` prevent
 - **uv projects.** `uv run` fetches a project's locked test dependencies from PyPI, and Python itself from
   GitHub. Setup fetches both into uv's cache first, so `uv run pytest` works offline. Other installs fail;
   every held-out image already has pytest in its `testbed` environment.
+- **svn.** Behind the block `git`, `curl` and `pip` fail within seconds, but `svn` reconnects for ever, and
+  fusesoc's own test suite uses it. A's first held-out run on fusesoc hung there after 8 calls and was stopped.
+  Setup now gives the agent an `svn` that fails at once. The verifier uses the real one.
 - **Reporting.** `scripts/upstream.py` finds attempts to fetch the project, and `make_results.py` reports
   them. A run with `copperline-traces/network.json` had the block on.
 

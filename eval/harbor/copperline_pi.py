@@ -96,6 +96,18 @@ fi
 """
 
 
+# Behind the block git, curl and pip fail within seconds, but svn reconnects for ever: fusesoc's own test suite
+# checks out a project from SourceForge, and A's first held-out run hung there until we stopped it. While the
+# agent works, svn gets a proxy that refuses the connection, so it fails at once too. The verifier, which has
+# the network, uses the real svn.
+_SVN_FAILS_FAST = f"""
+real=$(command -v svn) || exit 0
+mkdir -p {REMOTE_ROUTER}/bin
+printf '#!/bin/sh\nexec %s --config-option servers:global:http-proxy-host=127.0.0.1 --config-option servers:global:http-proxy-port=9 "$@"\n' "$real" > {REMOTE_ROUTER}/bin/svn
+chmod 755 {REMOTE_ROUTER}/bin/svn
+"""
+
+
 def _setting(name: str, default: Path | None) -> Path | None:
     value = os.environ.get(name)
     if not value:
@@ -140,6 +152,7 @@ class CopperlinePi(Pi):
         await self.exec_as_root(environment, command=f"chmod -R a+rX {REMOTE_ROUTER}")
         if os.environ.get("COPPERLINE_BLOCK"):
             await self.exec_as_agent(environment, command=_DROP_LATER_COMMITS)
+            await self.exec_as_root(environment, command=_SVN_FAILS_FAST)
             uv_cache = archive.with_name(f"uv-{environment.environment_name}.tar.gz") if archive else None
             if uv_cache and uv_cache.exists():
                 await environment.upload_file(uv_cache, "/tmp/uv-cache.tar.gz")
@@ -205,6 +218,7 @@ class CopperlinePi(Pi):
                 f'{instruction_shell_var}="${instruction_env_var}"; '
                 f"unset {instruction_env_var}; "
                 f". ~/.nvm/nvm.sh; "
+                f"export PATH={REMOTE_ROUTER}/bin:$PATH; "
                 f"mkdir -p {shlex.quote(str(session_dir))} && "
                 "{ status=$(exec 3>&1; { "
                 f"{prompt_pipe}"
