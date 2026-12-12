@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score PREDICTIONS.md: run each prediction's written detector over the runs, then the Brier score.
 
-    python3 scripts/brier.py [--splits tuning,heldout] [--json]
+    python3 scripts/brier.py [--splits tuning,heldout] [--experiments] [--json]
 
 Each detector below is the "Outcome o = 1 condition" column of PREDICTIONS.md, turned into code
 that reads runs/<split>/<task>/<config>/ (router records, Pi's session file, Harbor's result). Every
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runlib import ROOT, Run, load_runs, rel  # noqa: E402
+from runlib import ROOT, Run, load_run, load_runs, rel  # noqa: E402
 
 
 def predictions() -> list[dict]:
@@ -87,7 +87,7 @@ def d1_floor(runs: list[Run]) -> tuple[int, list[str]]:
                 for f in fl:
                     if tier is not None and tier < f["tier"] and any(x.match(p) or x.match(path) for x in f["res"]):
                         ev.append(evidence(r, f"call {rec.get('call')}: {path} touched, {f['id']} needs tier {f['tier']}, routed to tier {tier}"))
-    return int(bool(ev)), ev or ["no decision ran below a floor (sub-task floors are checked once sub-tasks exist)"]
+    return int(bool(ev)), ev or ["no decision ran below a floor, and every sub-task runs on the strongest model"]
 
 
 def d2_switch_estimate(runs: list[Run]) -> tuple[int, list[str]]:
@@ -118,7 +118,8 @@ def d4_cached_zero(runs: list[Run]) -> tuple[int, list[str]]:
     ev = []
     for r in runs:
         session = sum((m.get("usage") or {}).get("cacheRead", 0) for m in r.session_assistant_messages())
-        router = sum(c.get("cacheRead") or 0 for c in r.calls() if c["kind"] != "compaction")
+        # pi-session.jsonl is the parent's session only, so leave a sub-task's calls out of this comparison
+        router = sum(c.get("cacheRead") or 0 for c in r.calls() if c["kind"] != "compaction" and not c["subtask"])
         if router != session:
             ev.append(evidence(r, f"router records {router} cached tokens, Pi's session {session}"))
         h = r.harbor_tokens()
@@ -134,15 +135,19 @@ def d5_local_overflow(runs: list[Run]) -> tuple[int, list[str]]:
             msg = str(m.get("errorMessage") or "")
             if m.get("stopReason") == "error" and re.search(r"exceed_context_size|context (length|size|window)", msg, re.I):
                 ev.append(evidence(r, f"{m.get('provider')}/{m.get('model')}: {msg[:120]}"))
-    note = "no context-size error in any run; the evaluated pool has no local runner tier (policy v0.3.0), so this incident cannot occur as written"
+    note = "no context-size error in any run; the final pool has no local runner tier, so this incident cannot occur in it as written"
     return int(bool(ev)), ev or [note]
 
 
 def d6_double_count(runs: list[Run]) -> tuple[int, list[str]]:
     ev = []
     for r in runs:
-        keys = [(rec.get("session"), rec.get("call")) for rec in r.records if rec.get("kind") in ("decision", "observe") and rec.get("actual")]
-        dups = len(keys) - len(set(keys))
+        # completed calls in the parent's session: a failed call has no usage to bill, and a sub-task's calls are
+        # in a session file of their own (duplicates are still looked for in every session)
+        done = [c for c in r.calls() if c["kind"] != "compaction" and c.get("stop") not in ("error", "aborted")]
+        every = [(c["record"].get("session"), c["call"]) for c in done]
+        dups = len(every) - len(set(every))
+        keys = [c for c in done if not c["subtask"]]
         completed = sum(1 for m in r.session_assistant_messages() if m.get("stopReason") not in ("error", "aborted"))
         if dups:
             ev.append(evidence(r, f"{dups} calls recorded twice"))
@@ -172,8 +177,11 @@ def main() -> None:
     ap.add_argument("--splits", default="tuning,heldout")
     ap.add_argument("--runs", type=Path, default=ROOT / "runs")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--experiments", action="store_true", help="also read eval/experiments/: tuning runs on earlier pools and versions")
     a = ap.parse_args()
     runs = [r for s in a.splits.split(",") for r in load_runs(s, a.runs)]
+    if a.experiments:
+        runs += [load_run(f.parent, "experiments") for f in sorted((ROOT / "eval" / "experiments").rglob("result.json")) if (f.parent / "copperline-traces").exists()]
     if not runs:
         sys.exit("no runs found")
     rows = []
