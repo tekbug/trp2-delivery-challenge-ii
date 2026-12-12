@@ -174,7 +174,7 @@ Flint through `--base-url`, 32K context, no router. Evidence: `eval/smoke/harbor
 (Harbor's `result.json`, the Pi session, the verifier's report, and `summary.json`).
 
 | | |
-|---|---|
+| --- | --- |
 | Reward | **1.0** (the verifier's tests pass), but Flint had downloaded later faker releases and diffed the fixed `cli.py`: not its own fix (found 12 Dec; EXPERIMENTS.md, E1) |
 | Exception | `AgentTimeoutError` at 3,000 s: Pi's own run of the full test suite passed at about 33 min (1,966 passed); it kept checking until the limit, and Harbor still ran the verifier |
 | Time | environment build 279 s, agent setup (Node and Pi, emulated) 185 s, agent 3,000 s, verifier 6 s |
@@ -213,7 +213,7 @@ Same task, `copperline_pi:CopperlinePi` on `router/auto` over the local smoke po
 `eval/smoke/harbor/smoke-routed-local/` (including the router's records in `copperline-traces/`).
 
 | | |
-|---|---|
+| --- | --- |
 | Reward | 0.0 (expected: 12 turns is not enough for this task) |
 | Time | environment 4 s (image cached from run 1), agent setup 140 s, agent 50 s, verifier 3 s |
 | Router | loaded in the task container (`session_start`: policy `0.1.0-smoke`, engine `rules`, model `router/auto`), routed all 13 calls, wrote its records and receipt where Harbor collects them |
@@ -237,7 +237,7 @@ What the records show, to tune before the held-out runs:
   Replaying both sessions' tool calls through old and new rules (`eval/harbor/replay_progress.ts`):
 
   | Session | Turns | Work starts | `UP-NO-PROGRESS` fires, old rule | New rule |
-  |---|---|---|---|---|
+  | --- | --- | --- | --- | --- |
   | run 1 (stock, full task) | 78 | turn 28 (bash edit of `faker/cli.py`) | 51 turns (4–35, 42–55, 62–64, 74–75) | 19 turns (42–55, 62–64, 74–75) |
   | run 2 (routed, 12-turn cap) | 13 | never (all reading) | 9 turns (4–12) | 0 |
 
@@ -260,7 +260,7 @@ Design and reasons: `planning/SWITCH-QUALITY.md`. Three checks, all through Pi:
 One session, five calls; the probe extension sets the thinking level before prompts 3 and 4:
 
 | Call | Effort | Cache read | Cache write |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1, 2 (tool call and follow-up) | medium | 1,288 / 1,374 | 0 / 0 |
 | 3 | medium | 1,388 | 0 |
 | 4 | **high** | **1,402** | 0 |
@@ -281,7 +281,7 @@ $0.0009). With `probes/policy.effort.yaml` (Haiku only, effort `high`) and Pi st
 `PI_LOCAL_POOL=1`, policy `0.2.0-smoke`, a two-test JavaScript bug in `sandbox/switch-e2e/`:
 
 | Call | Phase | Model | Rule |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | exploring | qwen 0.6B (tier 0) | engine advice: read on the cheapest model |
 | 1 | working (qwen had run the tests) | Flint (strongest) | `FLOOR-WORK-PHASE`, a switch |
 | 2, 3 | working | Flint | `FLOOR-WORK-PHASE` (edit, test run) |
@@ -299,7 +299,7 @@ This answers one question: at the calls a cheap model made, would the strongest 
 same? Design: `planning/SWITCH-QUALITY.md` §5. Stages:
 
 | Stage | What it does | Cost |
-|---|---|---|
+| --- | --- | --- |
 | `plan` | Picks the calls not served by the counterfactual model and prices them. Phase and rules come from the router's records. | free |
 | `replay` | Rebuilds each call's context with Pi's own code (`SessionManager.branch`, `buildSessionContext`, `convertToLlm`) and asks the strongest model for its next step through pi-ai (Sonnet 5.5 from policy v0.3.0; Haiku 5.5 in the smoke test below), so compaction and the thinking Pi drops at a switch are as they were in the run | the strongest model's; the estimate is an upper bound |
 | `judge` | Sends each pair of steps that differ to Claude Opus 5.5 as A/B (fixed random order per call), asking which is better and how much the worse one would hurt. Message Batches API, half price | Opus |
@@ -319,7 +319,7 @@ Flint, so every call was a cheap model's. Spend: Haiku replays $0.0196, Opus jud
 6 verdicts in about 2 minutes). Opus read 1,304 to 4,015 tokens and wrote 76 to 129 per verdict.
 
 | Call | Flint's step | Haiku's step | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `ls /`, then look for `setup.py` | goes straight to faker's `__main__` and the argparse definitions | Haiku better, minor |
 | 13 | diffs `cli.py` against the upstream file | applies the fix (`action=append`) and tests it | Haiku better, minor |
 | 26 | `grep` with a literal `\n` that matches nothing | edits `cli.py` with the fix | Haiku better, minor |
@@ -342,7 +342,7 @@ fails. `joke2k__faker-2309` (the smoke-test task) is the third. If the held-out 
 task, that task's tuning runs are dropped from every tuning number and RESULTS says so.
 
 | Task | Config | Result | Calls | Cost | Agent time | Notes |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `joke2k__faker-2309` | A (Sonnet 5.5) | fail (1 of 2 hidden tests) | 5 | $0.0251 | 18 s | Wrote a fix (`action="append"`) and stopped without running the tests. The fix still prepends Faker's own providers, and `test_cli_multiple_includes` expects only the modules given. |
 | `zauberzeug__nicegui-5858` | A (Sonnet 5.5) | fail (both target tests pass; `test_init`, which passed before, now fails) | 5 | $0.0532 | 22 s | Added `on_resize` to `ui.xterm` and stopped, saying it had run nothing. |
 | `pydata__xarray-10035` | A (Sonnet 5.5) | **pass** (2 of 2 target tests, no regressions) | 5 | $0.0447 | 51 s | Ran the issue's example after the fix and checked the output, but ran no test file. (The first attempt never started: the image pull timed out on DNS; it was rerun unchanged.) |
@@ -358,7 +358,7 @@ Runs are copied from `eval/jobs/` into `runs/tuning/<task>/<config>/` by `script
 Every number in RESULTS, FAILURES and CLAIMS comes from one of these, reading `runs/`:
 
 | Script | What it does |
-|---|---|
+| --- | --- |
 | `collect_run.py <job> --config A\|B\|best --split tuning\|heldout` | Copies a Harbor job into `runs/<split>/<task>/<config>/` (result, verifier output, Pi's session, router records), with local paths replaced. Refuses to replace a run without `--force --why`, and logs every replacement in `RERUNS.md`. Best's records also go to `traces/<split>/`. |
 | `make_results.py [--split tuning] [--write RESULTS.md]` | The results tables: pass rate with a 95% Wilson interval, dollars, time, calls, cache hit rate and switches per configuration; one row per task; a fixed "Where Best did worse than A" section; router token totals next to Harbor's. **Exits 1 and writes nothing** if any `HELDOUT.md` id × {A, B, best} is missing or `runs/heldout/` holds a task not in `HELDOUT.md`. |
 | `estimate_check.py [paths]` | The router's estimates against what providers reported, per call: dollars, seconds, cached, uncached and output tokens. Medians per model and for switch calls, and the switch calls off by more than 50%. |

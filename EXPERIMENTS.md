@@ -70,7 +70,7 @@ through faker to make room for the E3 check, and is rerun after Best.
 **B results (local Flint, pinned; one run per task; jobs `tune-B-local-<task>`):**
 
 | Task | A | B-local | What B did |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | faker-2309 | fail, $0.025 | reward 1.0, $0, 98 calls, hit the 50-minute timeout | at 61 s, downloaded faker's newest release from PyPI and read the fixed file in it; at 173 s, PR 2309's patch from api.github.com; first edit at 270 s |
 | nicegui-5858 | fail, $0.053 | fail, $0, 24 calls, 6 minutes | ended on a reply cut off at the output limit (stop `length`), having made no edit |
 | xarray-10035 | pass, $0.045 | reward 1.0, $0, 84 calls, hit the 50-minute timeout | at 103 s, downloaded the upstream fix (`github.com/pydata/xarray/pull/10035.diff`) and applied it |
@@ -113,7 +113,7 @@ Anthropic key.
 **Results:** 2 of 5 passed, $0.257 in all (mean $0.051 a task). Collected into `runs/heldout/<task>/A/`.
 
 | Task | Result | Cost | Calls | Agent time |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | hermes-webui-330 | fail | $0.072 | 7 | 32 s |
 | pyinfra-1679 | fail | $0.040 | 3 | 19 s |
 | copier-2646 | pass | $0.062 | 11 | 183 s |
@@ -156,7 +156,7 @@ test in `router/test/anti_patterns.test.ts`, which drives `index.ts` through a f
 **Results (router v0.4.0, final wording; one run per task):**
 
 | Task | A (Sonnet pinned) | Best v0.4.0 |
-|---|---|---|
+| --- | --- | --- |
 | faker-2309 | fail, $0.025, 5 calls | fail, $0.017, 5 calls (Qwen 1, Sonnet 4) |
 | nicegui-5858 | fail, $0.053, 5 calls | fail, $0.044, 5 calls (Qwen 1, Sonnet 4) |
 | xarray-10035 | pass, $0.045, 5 calls | pass, $0.041, 8 calls (Qwen 1, Sonnet 7) |
@@ -174,6 +174,7 @@ v0.4.0 was replaced by v0.5.0 (E4) before any held-out run.
 ## E4. Router v0.5.0: the handover becomes a sub-task (Fri 11 Dec, late night)
 
 **Why:**
+
 - **v0.4.0 broke a rule in the brief.** Its handover added a message to the session, which is context
   assembled outside a sub-task. The brief says the plugin assembles context "only where it must (a
   sub-task's spec)", and the context-integrity rubric gives 1 of 5 when the plugin "rewrites the
@@ -181,6 +182,7 @@ v0.4.0 was replaced by v0.5.0 (E4) before any held-out run.
 - **Level 2 had not been built.** It was still missing (requirement 4).
 
 **What changed:**
+
 - **New rule.** `SUBTASK-EARLY-STOP` (policy section `subtasks`) replaces `UP-EARLY-STOP`.
 - **Same trigger:** a model below the strongest ends its turn before the work is verified. The router now
   starts a fresh Pi process on the strongest model and waits for it. The parent session gets nothing
@@ -207,7 +209,7 @@ models doing real work before they stop.
 **Results (router v0.5.0, local pool; one run per task; jobs `tune-best-local-<task>`):**
 
 | Task | A | Best v0.4.0 | Best v0.5.0 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | faker-2309 | fail, $0.025, 5 calls | fail, $0.017, 5 calls | fail, $0.020: Qwen 1 call, sub-task 4 |
 | nicegui-5858 | fail, $0.053, 5 calls | fail, $0.044, 5 calls | fail, $0.033: Qwen 1 call, sub-task 5 (one a failed DNS lookup, retried) |
 | xarray-10035 | pass, $0.045, 5 calls | pass, $0.041, 8 calls | pass, $0.073: Qwen 1 call, sub-task 10 |
@@ -222,7 +224,7 @@ models doing real work before they stop.
 - **First-call estimate against actual:**
 
   | Task | Estimate | Actual |
-  |---|---|---|
+  | --- | --- | --- |
   | faker | $0.0097 | $0.0052 |
   | xarray | $0.0102 | $0.0081 |
   | nicegui | $0.0119 | none (its first call failed) |
@@ -244,6 +246,7 @@ all.
 cost. Results are in `eval/oracle/`.
 
 **Results:**
+
 - **Passable here:** 4 of 5 tasks. The oracle passes hermes-webui, pyinfra, copier and fusesoc.
 - **Not passable here:** `ytmusicapi-909` fails even with the reference fix, on the same 3 of 25 target
   tests as A, with the same errors.
@@ -251,6 +254,7 @@ cost. Results are in `eval/oracle/`.
   test that the reference fix passed (22 of 25).
 
 **What changes:**
+
 - **RESULTS.md:** reports all five tasks as run, marks `ytmusicapi` as unpassable here, and gives each
   configuration's pass rate over the 4 passable tasks beside the rate over all 5.
 - **What does not change:** no task is dropped, swapped or rerun to change a result. HELDOUT.md is the
@@ -263,6 +267,7 @@ the original GitHub issue, the container has internet access, and the fix is pub
 way says nothing about whether a model can do the work, or whether routing to it is safe.
 
 **What changed:** for A, B and Best (and their local stand-ins):
+
 - **Allow-list:** while the agent works, the container reaches only the model APIs. Harbor's egress
   sidecar enforces it from outside the task container. Setup and the verifier keep the open network.
 - **Git history:** setup removes commits made after the task from the repository copy, and stops the trial
@@ -309,6 +314,7 @@ Setup takes longer (copier 7.2 minutes, pyinfra 5.5, both at once), so `run.sh` 
 limit on it. Setup is not counted in the agent's time.
 
 **What this does not cover:**
+
 - **A's held-out runs came before the block.** They are kept: no A run tried to fetch its project, and the
   one that used the network (copier, `uv run pytest`) still could.
 - **Memory.** A model may have seen a fix in training. In one tuning run Sonnet wrote that its approach
